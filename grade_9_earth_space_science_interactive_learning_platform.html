@@ -1,0 +1,2274 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>TerraCosmos 9 — Interactive Earth & Space Science</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            mono: ['JetBrains Mono', 'monospace'],
+          },
+          colors: {
+            cosmos: {
+              950: '#070B14',
+              900: '#0D1322',
+              800: '#162038',
+              700: '#213052',
+            }
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Custom animations & 3D flip card utilities */
+    .perspective-1000 { perspective: 1000px; }
+    .transform-style-3d { transform-style: preserve-3d; }
+    .backface-hidden { backface-visibility: hidden; }
+    .rotate-y-180 { transform: rotateY(180deg); }
+    
+    @keyframes pulseSlow {
+      0%, 100% { opacity: 0.7; }
+      50% { opacity: 1; }
+    }
+    .animate-pulse-slow { animation: pulseSlow 3s infinite ease-in-out; }
+
+    @keyframes dashFlow {
+      to { stroke-dashoffset: -40; }
+    }
+    .animate-dash { animation: dashFlow 1.5s linear infinite; }
+
+    /* Custom subtle scrollbar */
+    ::-webkit-scrollbar { width: 8px; height: 8px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.35); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(100, 116, 139, 0.6); }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 dark:bg-cosmos-950 dark:text-slate-100 transition-colors duration-300 min-h-screen flex flex-col selection:bg-indigo-500 selection:text-white">
+
+  <!-- Top Navigation Bar -->
+  <header class="sticky top-0 z-40 backdrop-blur-md bg-white/85 dark:bg-cosmos-900/85 border-b border-slate-200 dark:border-slate-800">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-3">
+      <!-- Brand / Home Trigger -->
+      <button onclick="navigateHome()" class="flex items-center gap-3 text-left group focus:outline-none shrink-0">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-500 via-purple-600 to-cyan-500 flex items-center justify-center text-white shadow-lg shadow-indigo-500/25 group-hover:scale-105 transition-transform">
+          <svg class="w-6 h-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <circle cx="12" cy="12" r="9" />
+            <path d="M3.6 9h16.8M3.6 15h16.8M12 3a14.5 14.5 0 0 1 0 18M12 3a14.5 14.5 0 0 0 0 18" />
+          </svg>
+        </div>
+        <div>
+          <span class="font-extrabold text-lg tracking-tight bg-gradient-to-r from-indigo-600 to-cyan-500 dark:from-indigo-400 dark:to-cyan-300 bg-clip-text text-transparent">TerraCosmos 9</span>
+          <p class="text-[11px] font-medium text-slate-500 dark:text-slate-400 hidden sm:block">Grade 9 Earth & Space Science Lab</p>
+        </div>
+      </button>
+
+      <!-- Student Profile Pill & Actions -->
+      <div class="flex items-center gap-2 sm:gap-3">
+        <!-- Student Profile Button -->
+        <button onclick="openStudentModal()" class="flex items-center gap-2 bg-slate-100 dark:bg-cosmos-800 hover:bg-slate-200 dark:hover:bg-cosmos-700 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700/80 text-xs font-semibold transition max-w-[145px] sm:max-w-[210px]" title="Click to edit student name & section">
+          <span>👤</span>
+          <span id="header-student-label" class="truncate text-slate-700 dark:text-slate-200">Guest Student</span>
+        </button>
+
+        <!-- Track & Export Progress Button -->
+        <button onclick="openProgressModal('report')" class="flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-500 text-white px-3 py-1.5 rounded-full text-xs font-bold shadow-md shadow-indigo-600/20 transition" title="View, copy, download, or sync your progress">
+          <span>📊</span>
+          <span class="hidden md:inline">Track & Export</span>
+        </button>
+
+        <!-- Progress Pill -->
+        <div class="hidden lg:flex items-center gap-2 bg-slate-100 dark:bg-cosmos-800 px-3 py-1.5 rounded-full border border-slate-200 dark:border-slate-700/80">
+          <div class="w-20 h-2 bg-slate-200 dark:bg-slate-700 rounded-full overflow-hidden">
+            <div id="top-progress-bar" class="h-full bg-gradient-to-r from-emerald-400 to-cyan-400 transition-all duration-500" style="width: 0%"></div>
+          </div>
+          <span id="top-progress-text" class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">0%</span>
+        </div>
+
+        <!-- XP Badge -->
+        <div class="hidden sm:flex items-center gap-1.5 bg-amber-500/10 border border-amber-500/30 text-amber-600 dark:text-amber-300 px-3 py-1.5 rounded-full text-xs font-bold">
+          <span>⚡</span>
+          <span id="xp-display" class="font-mono">0 XP</span>
+        </div>
+
+        <!-- Theme Toggle -->
+        <button onclick="toggleTheme()" aria-label="Toggle Dark/Light Theme" class="p-2 rounded-xl bg-slate-100 dark:bg-cosmos-800 hover:bg-slate-200 dark:hover:bg-cosmos-700 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 transition">
+          <svg id="theme-icon-sun" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+          <svg id="theme-icon-moon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Content Container -->
+  <main id="app-root" class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8">
+    <!-- Dynamic Views Render Here -->
+  </main>
+
+  <!-- Footer -->
+  <footer class="border-t border-slate-200 dark:border-slate-800/80 py-6 mt-12 text-center text-xs text-slate-500 dark:text-slate-400">
+    <div class="max-w-7xl mx-auto px-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+      <p>Grade 9 Science Curriculum • Plate Tectonics, Geologic Time, Solar System Debris & Space Technology</p>
+      <div class="flex items-center gap-4">
+        <button onclick="openProgressModal('teacher')" class="text-indigo-500 hover:text-indigo-400 underline font-medium">Teacher Setup (Google Sheets)</button>
+        <button onclick="confirmResetModal()" class="text-rose-500 hover:text-rose-400 underline font-medium">Reset Progress Data</button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Student Sign-In Modal -->
+  <div id="student-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4">
+    <div class="bg-white dark:bg-cosmos-900 border border-slate-200 dark:border-slate-700 rounded-3xl max-w-md w-full p-6 sm:p-7 shadow-2xl">
+      <div class="flex items-center gap-3 mb-4">
+        <div class="w-11 h-11 rounded-2xl bg-indigo-500/15 text-indigo-500 flex items-center justify-center text-2xl">🧑‍🚀</div>
+        <div>
+          <h3 class="text-lg font-extrabold text-slate-900 dark:text-white">Student Sign-In</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Enter your details so your progress & quiz scores are recorded.</p>
+        </div>
+      </div>
+
+      <div class="space-y-4 mb-6">
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Full Name (Last Name, First Name)</label>
+          <input id="input-student-name" type="text" placeholder="e.g., Dela Cruz, Juan" class="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-cosmos-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+        </div>
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Grade & Section</label>
+          <input id="input-student-section" type="text" placeholder="e.g., Grade 9 - Rizal" class="w-full px-4 py-3 rounded-xl bg-slate-50 dark:bg-cosmos-800 border border-slate-200 dark:border-slate-700 text-sm focus:outline-none focus:border-indigo-500" />
+        </div>
+      </div>
+
+      <div class="flex justify-end gap-3">
+        <button onclick="closeStudentModal()" class="px-4 py-2.5 rounded-xl text-xs font-bold bg-slate-100 dark:bg-cosmos-800 hover:bg-slate-200 dark:hover:bg-cosmos-700 transition">Skip for Now</button>
+        <button onclick="saveStudentProfile()" class="px-5 py-2.5 rounded-xl text-xs font-bold bg-indigo-600 hover:bg-indigo-500 text-white shadow-lg shadow-indigo-600/25 transition">Save & Continue →</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress Report & Teacher Tracking Modal -->
+  <div id="progress-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/70 backdrop-blur-sm p-4 overflow-y-auto">
+    <div class="bg-white dark:bg-cosmos-900 border border-slate-200 dark:border-slate-700 rounded-3xl max-w-2xl w-full p-6 sm:p-7 shadow-2xl my-auto">
+      <div class="flex items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800 mb-5">
+        <div class="flex items-center gap-2">
+          <button id="tab-btn-report" onclick="switchProgressModalTab('report')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition">📊 Student Progress Report</button>
+          <button id="tab-btn-teacher" onclick="switchProgressModalTab('teacher')" class="px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-cosmos-800 text-slate-700 dark:text-slate-300 transition">⚙️ Teacher Sheet Sync</button>
+        </div>
+        <button onclick="closeProgressModal()" class="p-2 rounded-xl hover:bg-slate-100 dark:hover:bg-cosmos-800 text-slate-400 hover:text-slate-200">✕</button>
+      </div>
+
+      <!-- Sub-view 1: Student Report & Export -->
+      <div id="progress-modal-report-body">
+        <!-- Rendered dynamically -->
+      </div>
+
+      <!-- Sub-view 2: Teacher Google Sheets Webhook Setup -->
+      <div id="progress-modal-teacher-body" class="hidden space-y-4">
+        <div class="p-4 rounded-2xl bg-indigo-500/10 border border-indigo-500/30 text-xs text-slate-700 dark:text-slate-200 leading-relaxed">
+          <strong class="text-indigo-600 dark:text-indigo-300 block mb-1">How Live Google Sheets Tracking Works:</strong>
+          Paste a Google Apps Script Web App URL below (or hardcode it into <code class="font-mono bg-black/20 px-1 rounded">DEFAULT_TEACHER_WEBHOOK</code> inside <code class="font-mono bg-black/20 px-1 rounded">index.html</code> before uploading to GitHub). Whenever any visitor completes a lesson or quiz, their name, section, and score automatically appear as a new row in your Google Sheet!
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300 mb-1.5">Google Apps Script Web App URL</label>
+          <div class="flex gap-2">
+            <input id="input-webhook-url" type="url" placeholder="https://script.google.com/macros/s/.../exec" class="flex-1 px-3.5 py-2.5 rounded-xl bg-slate-50 dark:bg-cosmos-800 border border-slate-200 dark:border-slate-700 text-xs font-mono focus:outline-none focus:border-indigo-500" />
+            <button onclick="saveWebhookUrl()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold transition shrink-0">Save URL</button>
+          </div>
+        </div>
+
+        <div>
+          <div class="flex items-center justify-between mb-1.5">
+            <label class="text-xs font-bold uppercase tracking-wider text-slate-600 dark:text-slate-300">Apps Script Code (Paste into Google Sheets → Extensions → Apps Script)</label>
+            <button onclick="copyAppsScriptCode()" class="text-xs font-bold text-indigo-500 hover:underline">📋 Copy Script</button>
+          </div>
+          <textarea id="apps-script-code" readonly rows="7" class="w-full p-3 rounded-xl bg-slate-950 text-emerald-300 font-mono text-[11px] border border-slate-800 focus:outline-none">function doPost(e) {
+  var sheet = SpreadsheetApp.getActiveSpreadsheet().getActiveSheet();
+  if (sheet.getLastRow() === 0) {
+    sheet.appendRow(["Timestamp", "Student Name", "Section", "Event", "Module", "Score", "Total", "XP", "Lessons Done", "Cards Mastered"]);
+  }
+  var data = JSON.parse(e.postData.contents);
+  sheet.appendRow([new Date(), data.name, data.section, data.event, data.module, data.score, data.total, data.xp, data.lessonsDone, data.cardsKnown]);
+  return ContentService.createTextOutput(JSON.stringify({status: "ok"})).setMimeType(ContentService.MimeType.JSON);
+}</textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Custom Non-Blocking Modal for Reset Confirmation -->
+  <script>
+    // =========================================================================
+    // TEACHER CONFIGURATION (Paste your Google Apps Script Web App URL here
+    // before uploading index.html to GitHub so every visitor syncs automatically!)
+    // =========================================================================
+    const DEFAULT_TEACHER_WEBHOOK = "";
+
+    // =========================================================================
+    // 1. CURRICULUM DATA (Derived directly from uploaded Grade 9 Science Tests)
+    // =========================================================================
+    const MODULES = [
+      {
+        id: 'mod1',
+        number: '01',
+        title: "Plate Tectonics & Earth's Interior",
+        subtitle: "Tectonic boundaries, seismic waves, shadow zones & Earth's layered structure",
+        accent: 'from-amber-500 to-orange-600',
+        badgeColor: 'amber',
+        icon: '🌋',
+        lessons: [
+          {
+            id: 'm1_l1',
+            title: 'Tectonic Plate Boundaries',
+            duration: '4 min',
+            summary: 'How lithospheric plates move at divergent, convergent, and transform boundaries.',
+            keyPoints: [
+              { term: 'Divergent Boundary', desc: 'Tectonic plates move AWAY from each other, allowing magma to rise and create new crust (e.g., Mid-Atlantic Ridge).' },
+              { term: 'Convergent Boundary', desc: 'Tectonic plates move TOWARD each other, causing subduction (oceanic sinking under continental) or mountain building.' },
+              { term: 'Transform Boundary', desc: 'Tectonic plates SLIDE horizontally past each other along a fault line, generating strong earthquakes without creating or destroying crust.' }
+            ]
+          },
+          {
+            id: 'm1_l2',
+            title: "Earth's Layered Structure & Crust Types",
+            duration: '4 min',
+            summary: 'From the thin outer crust down to the dense solid iron-nickel inner core.',
+            keyPoints: [
+              { term: 'Order (Surface → Center)', desc: 'Crust → Mantle → Outer Core → Inner Core.' },
+              { term: 'Oceanic vs. Continental Crust', desc: 'Oceanic crust is THINNER (~5–10 km) and DENSER (basaltic), while Continental crust is THICKER (~30–70 km) and LESS DENSE (granitic).' },
+              { term: 'Outer Core vs. Inner Core', desc: 'The Outer Core is LIQUID iron and nickel; the Inner Core is a dense, SOLID ball of iron and nickel due to immense pressure.' }
+            ]
+          },
+          {
+            id: 'm1_l3',
+            title: 'Seismic Waves & Shadow Zones',
+            duration: '5 min',
+            summary: 'How scientists use seismographs, P-waves, and S-waves to map Earth’s interior.',
+            keyPoints: [
+              { term: 'Seismograph', desc: 'The scientific instrument that detects and records seismic waves generated by natural earthquakes.' },
+              { term: 'P-Waves (Primary)', desc: 'Fastest seismic waves; they are compression (longitudinal) waves that travel through BOTH solids and liquids (including the liquid outer core).' },
+              { term: 'S-Waves (Secondary)', desc: 'Slower transverse (shear) waves that CANNOT travel through liquids. S-wave shadow zones on the opposite side of Earth prove the outer core is liquid!' },
+              { term: 'Wave Refraction & Density', desc: 'Seismic waves generally speed up as they enter denser material and bend (refract) when crossing boundaries between Earth layers.' }
+            ]
+          }
+        ],
+        flashcards: [
+          { front: 'How do plates move at a Divergent Boundary?', back: 'They move AWAY from each other, creating a rift or mid-ocean ridge as magma rises.' },
+          { front: 'How do plates move at a Transform Boundary?', back: 'They slide horizontally past each other along a fault.' },
+          { front: 'List Earth’s four major layers from the surface to the center.', back: 'Crust → Mantle → Outer Core → Inner Core.' },
+          { front: 'Compare Oceanic Crust and Continental Crust.', back: 'Oceanic crust is thinner and denser than continental crust.' },
+          { front: 'Which seismic wave travels fastest through Earth’s interior?', back: 'P-waves (Primary compression waves).' },
+          { front: 'Why can P-waves travel through the outer core while S-waves cannot?', back: 'P-waves are compression waves that move through solids and liquids; S-waves are transverse shear waves blocked by liquids.' },
+          { front: 'What evidence proved Earth’s outer core is liquid?', back: 'S-wave shadow zones—stations on the opposite side of Earth do not receive S-waves after an earthquake.' },
+          { front: 'What happens to seismic wave speed as it moves into denser material?', back: 'The seismic waves typically speed up (and bend/refract at layer boundaries).' }
+        ],
+        quiz: [
+          {
+            q: 'At a divergent boundary, how do tectonic plates move?',
+            options: ['They move toward each other.', 'They slide past each other.', 'They move away from each other.', 'They move vertically into the core.'],
+            correct: 2,
+            explanation: 'Divergent means "dividing" or moving apart. Plates pull away from each other, allowing magma to rise and form new crust.'
+          },
+          {
+            q: 'At a transform boundary, how do tectonic plates move?',
+            options: ['They move toward each other.', 'They move away from each other.', 'They slide horizontally past each other.', 'They subduct beneath the mantle.'],
+            correct: 2,
+            explanation: 'At transform fault boundaries (like the San Andreas Fault), plates grind horizontally past one another.'
+          },
+          {
+            q: 'Which statement best explains the difference between oceanic crust and continental crust?',
+            options: [
+              'Oceanic crust is thicker and less dense than continental crust.',
+              'Oceanic crust is thinner and denser than continental crust.',
+              'Continental crust is thinner and denser than oceanic crust.',
+              'Continental crust is thinner and heavier than oceanic crust.'
+            ],
+            correct: 1,
+            explanation: 'Oceanic crust is made of dense basaltic rock (~5–10 km thick), whereas continental crust is thicker (~30–70 km) and composed of less dense granitic rock.'
+          },
+          {
+            q: 'Which correctly lists Earth’s layers from the surface to the center?',
+            options: [
+              'Mantle → Crust → Outer Core → Inner Core',
+              'Crust → Mantle → Outer Core → Inner Core',
+              'Crust → Outer Core → Mantle → Inner Core',
+              'Mantle → Outer Core → Inner Core → Crust'
+            ],
+            correct: 1,
+            explanation: 'Starting from the outside where we live: Crust (outermost) → Mantle → Liquid Outer Core → Solid Inner Core (center).'
+          },
+          {
+            q: 'Which instrument is used to detect and record seismic waves?',
+            options: ['Barometer', 'Thermometer', 'Seismograph', 'Spectroscope'],
+            correct: 2,
+            explanation: 'A seismograph records ground vibrations caused by seismic waves during an earthquake.'
+          },
+          {
+            q: 'What is the defining characteristic of P-waves that allows them to travel through Earth’s liquid outer core?',
+            options: [
+              'They are transverse waves',
+              'They are compression waves',
+              'They are slower than S-waves',
+              'They only travel along Earth’s surface'
+            ],
+            correct: 1,
+            explanation: 'P-waves (Primary waves) push and pull particles in the same direction the wave travels (compression), allowing them to pass through solids, liquids, and gases.'
+          },
+          {
+            q: 'Learners analyze seismograph data after an earthquake and notice S-waves are missing from stations on the opposite side of Earth. What does this prove?',
+            options: [
+              'Earth’s core is completely solid.',
+              'The seismographs malfunctioned.',
+              'S-waves were blocked by mountain ranges.',
+              'Earth’s outer core is liquid and blocks S-waves.'
+            ],
+            correct: 3,
+            explanation: 'Because S-waves are shear waves that cannot travel through liquids, their disappearance creates an S-wave shadow zone—proving the outer core is liquid.'
+          },
+          {
+            q: 'What happens to seismic waves when they travel from less dense to more dense material and cross a boundary inside Earth?',
+            options: [
+              'They stop completely.',
+              'They typically speed up and can change direction (refract).',
+              'They slow down to zero and turn into heat.',
+              'Their speed and direction always stay identical.'
+            ],
+            correct: 1,
+            explanation: 'Higher density and rigidity cause seismic waves to travel faster, and crossing a boundary between different layers refracts (bends) their path.'
+          }
+        ]
+      },
+      {
+        id: 'mod2',
+        number: '02',
+        title: 'Geologic Time & Rock Dating',
+        subtitle: 'Geochronologic units, Earth history events, stratigraphy, unconformities & half-life',
+        accent: 'from-emerald-500 to-teal-600',
+        badgeColor: 'emerald',
+        icon: '🪨',
+        lessons: [
+          {
+            id: 'm2_l1',
+            title: 'Geologic Time Scale & Major Events',
+            duration: '5 min',
+            summary: 'Chronological divisions of Earth history and how major events are classified.',
+            keyPoints: [
+              { term: 'Geochronologic Units (Largest → Smallest)', desc: 'Eon → Era → Period → Epoch. (Memory trick: "Every Energetic Penguin Eats").' },
+              { term: 'Geological Transformations', desc: 'Physical changes to Earth & atmosphere: Formation of the Moon (giant impact), Great Oxidation Event (O₂ buildup), Formation & Breakup of Pangaea.' },
+              { term: 'Evolutionary Changes', desc: 'Emergence and diversification of new life: Origin of Life, First Eukaryotic Cells (cells with a nucleus), Cambrian Explosion (marine animal diversification), Age of Dinosaurs Begins.' },
+              { term: 'Mass Extinctions', desc: 'Rapid disappearance of many life forms: Permian-Triassic Mass Extinction ("The Great Dying") and Dinosaur Extinction.' }
+            ]
+          },
+          {
+            id: 'm2_l2',
+            title: 'Relative Dating & Unconformities',
+            duration: '5 min',
+            summary: 'Determining whether rocks are older or younger using stratigraphic laws.',
+            keyPoints: [
+              { term: 'Principle of Superposition', desc: 'In undisturbed sedimentary rock layers, the OLDEST layer is at the BOTTOM and the YOUNGEST layer is at the TOP.' },
+              { term: 'Cross-Cutting Relationships', desc: 'Any fault, dike, or igneous intrusion that cuts across rock layers is YOUNGER than all the layers it cuts.' },
+              { term: 'Principle of Inclusions', desc: 'Rock fragments (inclusions) found inside another host rock or intrusion are OLDER than the rock that contains them.' },
+              { term: '3 Types of Unconformities (Gaps in Time)', desc: '1) Angular Unconformity: tilted/folded sedimentary layers below, flat layers above. 2) Disconformity: parallel sedimentary layers above and below an erosion surface. 3) Nonconformity: crystalline igneous/metamorphic rock below, sedimentary rock above.' }
+            ]
+          },
+          {
+            id: 'm2_l3',
+            title: 'Absolute & Radiometric Dating',
+            duration: '4 min',
+            summary: 'Using predictable radioactive half-lives to find the numerical age of rocks and fossils.',
+            keyPoints: [
+              { term: 'Relative vs. Absolute Dating', desc: 'Relative dating compares age ("Rock A is older than Rock B"). Absolute dating finds the numerical age ("Rock formed ~100 million years ago").' },
+              { term: 'Half-Life Decay', desc: 'The time needed for 50% of unstable Parent isotopes to decay into stable Daughter isotopes. 0 HL = 100% Parent; 1 HL = 50% Parent / 50% Daughter; 2 HL = 25% Parent / 75% Daughter.' },
+              { term: 'Carbon-14 vs. Uranium-Lead', desc: 'Carbon-14 dates relatively recent organic remains (like an ancient wooden canoe a few thousand years old). Uranium-Lead dates ancient rocks millions/billions of years old.' }
+            ]
+          }
+        ],
+        flashcards: [
+          { front: 'Order the major geochronologic units from LARGEST to SMALLEST.', back: 'Eon → Era → Period → Epoch.' },
+          { front: 'How is the Great Oxidation Event classified?', back: 'A Geological Transformation (oxygen began building up in Earth’s atmosphere).' },
+          { front: 'What happened during the Cambrian Explosion?', back: 'Many kinds of animal life rapidly emerged and diversified in the seas (Evolutionary Change).' },
+          { front: 'State the Principle of Superposition.', back: 'In undisturbed rock layers, the oldest layer is at the bottom and the youngest layer is at the top.' },
+          { front: 'According to Cross-Cutting Relationships, is a fault older or younger than the layers it cuts?', back: 'The fault is YOUNGER than the rock layers it cuts across.' },
+          { front: 'If a rock fragment (inclusion) is inside an igneous intrusion, which is older?', back: 'The inclusion is OLDER than the intrusion that surrounds it.' },
+          { front: 'Distinguish Angular Unconformity, Disconformity, and Nonconformity.', back: 'Angular: tilted layers below flat layers. Disconformity: parallel sedimentary layers. Nonconformity: igneous/metamorphic below sedimentary.' },
+          { front: 'After TWO half-lives, what percentage of Parent vs. Daughter isotope remains?', back: '25% Parent isotope and 75% Daughter isotope.' }
+        ],
+        quiz: [
+          {
+            q: 'Which of the following lists the major geochronologic units from largest to smallest?',
+            options: [
+              'Epoch, Period, Era, Eon',
+              'Eon, Era, Period, Epoch',
+              'Era, Eon, Epoch, Period',
+              'Period, Eon, Era, Epoch'
+            ],
+            correct: 1,
+            explanation: 'Eons are the largest spans of geologic time, subdivided into Eras, then Periods, and finally Epochs.'
+          },
+          {
+            q: 'Which pair of events are BOTH classified as geological transformations?',
+            options: [
+              'Formation of Pangaea and Breakup of Pangaea',
+              'First Land Plants and First Tetrapods',
+              'Permian-Triassic Extinction and Dinosaur Extinction',
+              'Origin of Life and Cambrian Explosion'
+            ],
+            correct: 0,
+            explanation: 'The assembly and breakup of supercontinent Pangaea reshaped Earth’s crust and oceans, making both geological transformations.'
+          },
+          {
+            q: 'Which event marks the appearance of cells with a nucleus?',
+            options: ['Origin of Life', 'Cambrian Explosion', 'First Eukaryotic Cells', 'Great Oxidation Event'],
+            correct: 2,
+            explanation: 'Eukaryotic cells are defined by having a membrane-bound nucleus and organelles, an important evolutionary milestone.'
+          },
+          {
+            q: 'A fault cuts across Limestone and Siltstone, and then a Basalt lava flow covers the top of the fault. What is the order from OLDEST to YOUNGEST?',
+            options: [
+              'Limestone → Basalt → Fault → Siltstone',
+              'Siltstone → Fault → Basalt → Limestone',
+              'Limestone → Siltstone → Fault → Basalt',
+              'Basalt → Fault → Siltstone → Limestone'
+            ],
+            correct: 2,
+            explanation: 'By Superposition, Limestone (bottom) is oldest, followed by Siltstone. By Cross-Cutting, the Fault is younger than both layers it breaks, and the unbroken Basalt on top is youngest.'
+          },
+          {
+            q: 'An inclusion (rock fragment) is found embedded inside an igneous intrusion. Which is older?',
+            options: [
+              'The intrusion is older.',
+              'The inclusion is older.',
+              'Both formed at the exact same instant.',
+              'Neither can be compared.'
+            ],
+            correct: 1,
+            explanation: 'By the Principle of Inclusions, any rock piece trapped inside another rock had to exist first before it could be broken off and enclosed.'
+          },
+          {
+            q: 'In an outcrop, tilted and folded sedimentary layers sit directly beneath flat, horizontal sedimentary layers. What type of unconformity is this?',
+            options: ['Disconformity', 'Nonconformity', 'Angular Unconformity', 'Superposition'],
+            correct: 2,
+            explanation: 'When older sedimentary rocks are tilted/eroded and newer flat sedimentary layers are deposited on top at an angle, it is an Angular Unconformity.'
+          },
+          {
+            q: 'Scientists discover an ancient wooden canoe estimated to be a few thousand years old. Which dating method should be used?',
+            options: ['Uranium-Lead Dating', 'Carbon-14 Dating', 'Potassium-Argon Dating', 'Superposition'],
+            correct: 1,
+            explanation: 'Carbon-14 (radiocarbon) dating works on once-living organic materials (like wood) up to ~50,000 years old.'
+          },
+          {
+            q: 'What happens to the amount of parent isotope after ONE half-life?',
+            options: [
+              'It remains at 100%',
+              'It decreases to 75%',
+              'It decreases to 50%',
+              'It decreases to 25%'
+            ],
+            correct: 2,
+            explanation: 'One half-life is defined as the time required for half (50%) of the radioactive parent atoms to decay into stable daughter atoms.'
+          }
+        ]
+      },
+      {
+        id: 'mod3',
+        number: '03',
+        title: 'Solar System Debris & Dwarf Planets',
+        subtitle: 'Asteroids, dirty snowball comets, meteoroid-to-meteorite entry & Pluto',
+        accent: 'from-indigo-500 to-purple-600',
+        badgeColor: 'indigo',
+        icon: '☄️',
+        lessons: [
+          {
+            id: 'm3_l1',
+            title: 'Asteroids & Dwarf Planets',
+            duration: '4 min',
+            summary: 'Leftover building blocks from 4.6 billion years ago and why Pluto was reclassified.',
+            keyPoints: [
+              { term: 'Origin of Solar System Debris', desc: 'Asteroids, comets, and meteoroids are leftover material from the swirling cloud of gas and dust that formed our Solar System ~4.6 billion years ago.' },
+              { term: 'Asteroids & Main Asteroid Belt', desc: 'Large rocky and metallic objects orbiting the Sun, mostly concentrated in the Main Asteroid Belt between Mars and Jupiter.' },
+              { term: 'Pluto as a Dwarf Planet', desc: 'Pluto orbits the Sun and is round, but it is classified as a dwarf planet because it has NOT cleared its orbital neighborhood of other debris.' }
+            ]
+          },
+          {
+            id: 'm3_l2',
+            title: 'Comets: Dirty Snowballs of the Outer Solar System',
+            duration: '4 min',
+            summary: 'Composition, glowing coma/tail mechanics, and orbital reservoirs.',
+            keyPoints: [
+              { term: 'Composition ("Dirty Snowballs")', desc: 'Comets are made of ice, dust, frozen gases, and rock.' },
+              { term: 'Coma & Tail Direction', desc: 'As a comet nears the Sun, solar heat vaporizes its ice into a glowing gas cloud (coma). Solar wind and radiation pressure push the tail so it ALWAYS points AWAY from the Sun!' },
+              { term: 'Short-Period vs. Long-Period Comets', desc: 'Short-period comets take LESS than 200 years to orbit the Sun (e.g., Encke’s Comet at 3.3 yrs) and come from the Kuiper Belt (beyond Neptune). Long-period comets take >200 years and come from the distant, spherical Oort Cloud.' }
+            ]
+          },
+          {
+            id: 'm3_l3',
+            title: 'Meteoroids → Meteors → Meteorites',
+            duration: '5 min',
+            summary: 'The three stages of a space rock’s fiery journey to Earth and annual meteor showers.',
+            keyPoints: [
+              { term: '1. Meteoroid (In Space)', desc: 'A small piece of rock or metal (iron, nickel, silicates) traveling through space, often broken off from comets or asteroids.' },
+              { term: '2. Meteor (In Atmosphere)', desc: 'The bright streak of light ("shooting star") produced when air compression and friction generate intense heat as a meteoroid enters Earth’s atmosphere.' },
+              { term: '3. Meteorite (On Ground)', desc: 'A space rock that survives atmospheric entry and lands on Earth’s surface. Large impacts create impact craters, and iron-nickel meteorites give clues about planetary cores!' },
+              { term: 'Annual Meteor Showers', desc: 'Events like the Perseids and Geminids happen on the same dates every year because Earth’s orbit passes through known trails of comet/asteroid dust and debris.' }
+            ]
+          }
+        ],
+        flashcards: [
+          { front: 'Where is the Main Asteroid Belt located?', back: 'Between the orbits of Mars and Jupiter.' },
+          { front: 'What is the main reason Pluto is classified as a dwarf planet?', back: 'It has NOT cleared its orbital neighborhood of other objects.' },
+          { front: 'Why are comets called "dirty snowballs"?', back: 'They are composed of ice, dust, frozen gases, and rocky particles.' },
+          { front: 'In which direction does a comet’s tail ALWAYS point, and why?', back: 'AWAY from the Sun, pushed outward by solar wind and radiation pressure.' },
+          { front: 'Distinguish the Kuiper Belt and the Oort Cloud.', back: 'Kuiper Belt: icy region beyond Neptune (source of short-period comets <200 yrs). Oort Cloud: huge spherical icy cloud at the Solar System’s outer edge (long-period comets).' },
+          { front: 'Order the journey of a space rock coming to Earth.', back: 'Meteoroid (in space) → Meteor (streak of light in atmosphere) → Meteorite (lands on Earth).' },
+          { front: 'What physical process causes a meteor to glow in Earth’s atmosphere?', back: 'Air compression and friction generating intense heat.' },
+          { front: 'Why do annual meteor showers (Perseids, Geminids) occur on the same dates each year?', back: 'Earth’s orbit intersects known trails of dust and debris left behind by comets or asteroids.' }
+        ],
+        quiz: [
+          {
+            q: 'Which sequence correctly shows the journey of a space rock coming to Earth?',
+            options: [
+              'Meteor → Meteorite → Meteoroid',
+              'Meteoroid → Meteor → Meteorite',
+              'Meteorite → Meteoroid → Meteor',
+              'Meteor → Meteoroid → Meteorite'
+            ],
+            correct: 1,
+            explanation: 'It starts as a Meteoroid in space, becomes a glowing Meteor in the atmosphere, and is called a Meteorite once it hits the ground.'
+          },
+          {
+            q: 'What primary physical process causes a meteoroid to emit a glowing streak of light when passing through Earth’s atmosphere?',
+            options: [
+              'Nuclear fusion with atmospheric nitrogen',
+              'Direct reflection of sunlight off frozen ice',
+              'Air compression and friction generating intense heat',
+              'Internal chemical combustion of solar fuel'
+            ],
+            correct: 2,
+            explanation: 'Moving at tens of kilometers per second, the rock compresses the air in front of it, creating extreme heat from compression and friction.'
+          },
+          {
+            q: 'In which direction does a comet’s tail always point?',
+            options: [
+              'Toward the Sun',
+              'Away from the Sun',
+              'Directly toward Earth',
+              'Behind the comet’s direction of motion'
+            ],
+            correct: 1,
+            explanation: 'The solar wind and sunlight pressure blow gas and dust outward from the Sun, so the tail always points away from the Sun regardless of which way the comet is moving.'
+          },
+          {
+            q: 'Encke’s Comet completes an orbit around the Sun in just 3.3 years. How is it classified, and where do such comets typically originate?',
+            options: [
+              'Long-period comet from the Main Asteroid Belt',
+              'Short-period comet from the Kuiper Belt',
+              'Short-period comet from the Oort Cloud',
+              'Dwarf planet from the Van Allen Belt'
+            ],
+            correct: 1,
+            explanation: 'Comets with orbital periods under 200 years are short-period comets and primarily originate in the Kuiper Belt beyond Neptune.'
+          },
+          {
+            q: 'Why do specific annual meteor showers, such as the Perseids and Geminids, occur around the exact same dates every year?',
+            options: [
+              'The Sun emits predictable solar flares every month.',
+              'Earth’s orbit intersects known debris trails left by comets or asteroids.',
+              'The Moon’s gravity pulls rocks down on a calendar schedule.',
+              'Distant supernovas explode annually.'
+            ],
+            correct: 1,
+            explanation: 'As Earth orbits the Sun once a year, it passes through the exact same dusty debris streams left by parent comets/asteroids on the same calendar dates.'
+          },
+          {
+            q: 'What is the main reason Pluto is classified as a dwarf planet rather than a major planet?',
+            options: [
+              'It does not orbit the Sun.',
+              'It is not round.',
+              'It has not cleared its orbital neighborhood.',
+              'It has no moons.'
+            ],
+            correct: 2,
+            explanation: 'According to the IAU definition, a dwarf planet orbits the Sun and is nearly round, but shares its orbital zone with many other Kuiper Belt objects.'
+          },
+          {
+            q: 'Where is the Main Asteroid Belt located in our Solar System?',
+            options: [
+              'Between Earth and Mars',
+              'Between Mars and Jupiter',
+              'Between Saturn and Uranus',
+              'Beyond Neptune'
+            ],
+            correct: 1,
+            explanation: 'Jupiter’s strong gravity prevented rocky planetesimals between Mars and Jupiter from forming a planet, leaving the Main Asteroid Belt.'
+          },
+          {
+            q: 'Why do planetary scientists study iron-nickel meteorites recovered on Earth?',
+            options: [
+              'To predict tomorrow’s rainfall',
+              'They provide direct clues about metal-rich planetary cores and the early Solar System',
+              'To measure modern ocean temperatures',
+              'They show how volcanoes erupt on Earth'
+            ],
+            correct: 1,
+            explanation: 'Iron-nickel meteorites come from the cores of shattered early protoplanets, offering direct samples of what Earth’s inaccessible core is like.'
+          }
+        ]
+      },
+      {
+        id: 'mod4',
+        number: '04',
+        title: 'Space Exploration & Technology',
+        subtitle: 'Telescopes, space probes, flybys, orbiters, landers & Mars rovers',
+        accent: 'from-cyan-500 to-blue-600',
+        badgeColor: 'cyan',
+        icon: '🛰️',
+        lessons: [
+          {
+            id: 'm4_l1',
+            title: 'Ground & Space Telescopes',
+            duration: '4 min',
+            summary: 'Detecting electromagnetic radiation across the universe from Earth and orbit.',
+            keyPoints: [
+              { term: 'How Telescopes Work', desc: 'Telescopes gather, focus, and measure light and other forms of electromagnetic radiation (radio, infrared, visible, UV, X-ray) from distant stars, comets, and galaxies.' },
+              { term: 'Why Space Telescopes Are Superior', desc: 'Space telescopes (like Hubble and James Webb) orbit ABOVE Earth’s atmosphere, eliminating atmospheric blurring and light distortion to capture ultra-sharp, high-resolution images.' },
+              { term: 'Observing Comets & Stars', desc: 'To observe a distant object like Halley’s Comet from Earth, a telescope is the ideal optical instrument.' }
+            ]
+          },
+          {
+            id: 'm4_l2',
+            title: 'Space Probes: Flybys, Orbiters, Landers & Rovers',
+            duration: '5 min',
+            summary: 'Uncrewed robotic spacecraft that explore distant worlds without risking human lives.',
+            keyPoints: [
+              { term: 'Why Space Probes Are Essential', desc: 'Space probes travel to planets, moons, and outer objects (like Pluto via New Horizons) to collect close-up data without human presence.' },
+              { term: 'Flyby Mission', desc: 'A spacecraft passes rapidly near a celestial object to take measurements and photos without entering orbit or landing (e.g., Voyager, New Horizons).' },
+              { term: 'Orbiter', desc: 'A spacecraft that enters a stable orbit around a planet or moon to map its surface, gravity, and atmosphere over months or years.' },
+              { term: 'Lander vs. Rover', desc: 'A LANDER touches down and remains in ONE fixed location. A ROVER (like NASA’s Mars Perseverance) drives across the surface to analyze rocks and collect samples for potential return to Earth.' }
+            ]
+          },
+          {
+            id: 'm4_l3',
+            title: 'How Scientists Use Space Data',
+            duration: '3 min',
+            summary: 'Turning raw telemetry and observations into tested scientific explanations.',
+            keyPoints: [
+              { term: 'Empirical Evidence & Modeling', desc: 'Astronomers compare observational data from telescopes and probes against hypotheses to build, refine, and test scientific explanations of how the universe works.' }
+            ]
+          }
+        ],
+        flashcards: [
+          { front: 'What is the primary function of telescopes?', back: 'To detect, collect, and measure light and electromagnetic radiation from distant space objects.' },
+          { front: 'Why do space telescopes produce sharper images than ground telescopes?', back: 'They operate above Earth’s atmosphere, avoiding atmospheric distortion and blurring.' },
+          { front: 'What is the key difference between a space probe Lander and a Rover?', back: 'A lander stays in one fixed spot on the surface, while a rover drives across the surface to explore multiple sites.' },
+          { front: 'What is the main mission of NASA’s Perseverance rover on Mars?', back: 'Studying Martian rocks/geology and gathering core samples for potential future return to Earth.' },
+          { front: 'Describe a Space Probe Flyby mission.', back: 'A spacecraft passes close to a celestial object to gather data and images without slowing down to enter orbit.' },
+          { front: 'Which technology is best for studying unknown objects near Pluto?', back: 'A deep-space probe (such as NASA’s New Horizons flyby probe).' },
+          { front: 'Which instrument is best for a learner observing Halley’s Comet?', back: 'A telescope.' },
+          { front: 'Why do scientists gather and analyze data from telescopes and space probes?', back: 'To compare empirical evidence and build or test scientific explanations.' }
+        ],
+        quiz: [
+          {
+            q: 'What do telescopes primarily help astronomers do?',
+            options: [
+              'Collect physical rock samples from distant planets',
+              'Detect and measure light and electromagnetic radiation from space',
+              'Transport astronauts to nearby galaxies',
+              'Alter the orbital paths of asteroids'
+            ],
+            correct: 1,
+            explanation: 'Telescopes are remote-sensing instruments designed to capture and analyze photons across the electromagnetic spectrum.'
+          },
+          {
+            q: 'Which space technology provides high-resolution images from above Earth’s atmosphere?',
+            options: ['Weather balloon', 'Seismograph', 'Space telescope', 'Ground drone'],
+            correct: 2,
+            explanation: 'Positioning a telescope in space above Earth’s turbulent atmosphere removes blurring and blocks fewer wavelengths of light.'
+          },
+          {
+            q: 'What is the key difference between a space probe lander and a rover?',
+            options: [
+              'A lander remains in one fixed position, while a rover drives across the surface.',
+              'A lander orbits a planet, while a rover stays on Earth.',
+              'A lander carries astronauts, while a rover is robotic.',
+              'A lander is a telescope, while a rover is a satellite.'
+            ],
+            correct: 0,
+            explanation: 'Landers (like Viking or InSight) conduct stationary science where they touch down, while rovers (like Curiosity and Perseverance) have wheels to travel to diverse geologic sites.'
+          },
+          {
+            q: 'What primary scientific task is conducted by the Perseverance rover on Mars?',
+            options: [
+              'Orbiting Jupiter to measure its magnetic field',
+              'Studying Martian rocks and gathering samples for potential return to Earth',
+              'Measuring solar flares from Mercury',
+              'Monitoring dense atmospheric greenhouse gases in Venus’s upper clouds'
+            ],
+            correct: 1,
+            explanation: 'Perseverance explores Jezero Crater on Mars, analyzing rock chemistry and sealing core samples in tubes for a future Mars Sample Return mission.'
+          },
+          {
+            q: 'Which flight path description characterizes a space probe flyby mission?',
+            options: [
+              'A spacecraft enters a permanent circular orbit around a gas giant.',
+              'A spacecraft lands on a surface to drill core samples.',
+              'A spacecraft passes by a celestial object to gather data without orbiting.',
+              'A spacecraft deploys a wheeled rover onto a crater floor.'
+            ],
+            correct: 2,
+            explanation: 'Flyby missions (like New Horizons at Pluto or Voyager 2 at Neptune) travel past a target at high speed, collecting data during closest approach.'
+          },
+          {
+            q: 'You are tasked with identifying and studying unknown icy objects near Pluto. Which technology is most helpful?',
+            options: ['Ground camera', 'Seismometer', 'Space probe', 'Magnetic compass'],
+            correct: 2,
+            explanation: 'Pluto is billions of kilometers away and faint; sending a space probe provides close-up sensors and high-resolution imaging impossible from Earth.'
+          },
+          {
+            q: 'What makes space probes essential in planetary exploration?',
+            options: [
+              'They can destroy hazardous asteroids with lasers.',
+              'They collect close-up data from planets and moons without human presence.',
+              'They bring astronauts back from other solar systems.',
+              'They change the gravitational pull of moons.'
+            ],
+            correct: 1,
+            explanation: 'Robotic space probes can survive extreme radiation, temperatures, and decades-long journeys where sending humans is currently unsafe or impossible.'
+          },
+          {
+            q: 'How do astronomers utilize observational data gathered by telescopes and space probes?',
+            options: [
+              'To guarantee every hypothesis is 100% proven without testing',
+              'To compare empirical evidence and build or test scientific explanations',
+              'To modify the fundamental laws of physics',
+              'To pull distant stars closer to Earth'
+            ],
+            correct: 1,
+            explanation: 'Science relies on empirical evidence—observational data is used to test, support, or revise scientific models and explanations.'
+          }
+        ]
+      }
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE & PERSISTENCE
+    // =========================================================================
+    const STORAGE_KEY = 'terracosmos9_state_v2';
+    const defaultState = {
+      studentName: '',
+      studentSection: '',
+      webhookUrl: DEFAULT_TEACHER_WEBHOOK,
+      xp: 0,
+      streak: 0,
+      completedLessons: [],
+      knownCards: [],
+      quizScores: {},
+      theme: 'dark'
+    };
+
+    let state = loadState();
+    let currentView = 'dashboard'; // 'dashboard' | 'module'
+    let activeModuleId = 'mod1';
+    let activeTab = 'lessons';     // 'lessons' | 'lab' | 'flashcards' | 'quiz'
+
+    // Interactive Lab States
+    let labState = {
+      // Module 1 Lab
+      boundaryType: 'divergent',
+      waveType: 'both', // 'p' | 's' | 'both'
+      // Module 2 Lab
+      halfLives: 0,
+      rockOrderUser: [], // user clicked layers
+      // Module 3 Lab
+      cometAngle: 45,
+      meteorStage: 'meteoroid', // 'meteoroid' | 'meteor' | 'meteorite'
+      // Module 4 Lab
+      selectedTech: 'rover' // 'telescope' | 'flyby' | 'orbiter' | 'lander' | 'rover'
+    };
+
+    // Flashcard Session State
+    let fcState = {
+      deck: [],
+      index: 0,
+      flipped: false
+    };
+
+    // Quiz Session State
+    let quizState = {
+      modId: null,
+      qIndex: 0,
+      selectedOption: null,
+      score: 0,
+      answers: [],
+      finished: false
+    };
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (!raw) return { ...defaultState };
+        return { ...defaultState, ...JSON.parse(raw) };
+      } catch (e) {
+        return { ...defaultState };
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        // Ignore storage quota errors in sandboxed iframes
+      }
+      updateHeaderStats();
+    }
+
+    function showToast(msg, icon = '✨') {
+      const banner = document.getElementById('toast-banner');
+      document.getElementById('toast-msg').textContent = msg;
+      document.getElementById('toast-icon').textContent = icon;
+      banner.classList.remove('translate-y-24', 'opacity-0');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => {
+        banner.classList.add('translate-y-24', 'opacity-0');
+      }, 2800);
+    }
+
+    // =========================================================================
+    // 3. THEME & HEADER STATS
+    // =========================================================================
+    function applyTheme() {
+      const html = document.documentElement;
+      if (state.theme === 'dark') {
+        html.classList.add('dark');
+      } else {
+        html.classList.remove('dark');
+      }
+    }
+
+    function toggleTheme() {
+      state.theme = state.theme === 'dark' ? 'light' : 'dark';
+      applyTheme();
+      saveState();
+    }
+
+    function calculateOverallProgress() {
+      const totalLessons = MODULES.reduce((acc, m) => acc + m.lessons.length, 0);
+      const totalCards = MODULES.reduce((acc, m) => acc + m.flashcards.length, 0);
+      const totalQuizzes = MODULES.length;
+
+      const lessonRatio = state.completedLessons.length / totalLessons;
+      const cardRatio = state.knownCards.length / totalCards;
+      const quizPassedCount = MODULES.filter(m => (state.quizScores[m.id] || 0) >= 6).length;
+      const quizRatio = quizPassedCount / totalQuizzes;
+
+      const pct = Math.round(((lessonRatio * 0.4) + (cardRatio * 0.25) + (quizRatio * 0.35)) * 100);
+      return Math.min(100, pct);
+    }
+
+    function updateHeaderStats() {
+      const pct = calculateOverallProgress();
+      document.getElementById('top-progress-bar').style.width = `${pct}%`;
+      document.getElementById('top-progress-text').textContent = `${pct}%`;
+      document.getElementById('xp-display').textContent = `${state.xp} XP`;
+      const labelEl = document.getElementById('header-student-label');
+      if (labelEl) {
+        labelEl.textContent = state.studentName ? `${state.studentName}` : 'Sign In (Student)';
+      }
+    }
+
+    // =========================================================================
+    // 3B. STUDENT PROFILE, GOOGLE SHEETS SYNC & REPORT EXPORT
+    // =========================================================================
+    function openStudentModal() {
+      document.getElementById('input-student-name').value = state.studentName || '';
+      document.getElementById('input-student-section').value = state.studentSection || '';
+      const m = document.getElementById('student-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeStudentModal() {
+      const m = document.getElementById('student-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function saveStudentProfile() {
+      const nameVal = document.getElementById('input-student-name').value.trim();
+      const secVal = document.getElementById('input-student-section').value.trim();
+      state.studentName = nameVal || 'Guest Student';
+      state.studentSection = secVal || 'Grade 9';
+      saveState();
+      closeStudentModal();
+      showToast(`Welcome, ${state.studentName}!`, '🧑‍🚀');
+      syncProgressToTeacher('Student Sign-In', 'All', 0, 0);
+    }
+
+    function getActiveWebhook() {
+      return (state.webhookUrl || DEFAULT_TEACHER_WEBHOOK || '').trim();
+    }
+
+    function syncProgressToTeacher(eventLabel, modTitle, score, total) {
+      const url = getActiveWebhook();
+      if (!url) return;
+      const totalLessons = MODULES.reduce((acc, m) => acc + m.lessons.length, 0);
+      const totalCards = MODULES.reduce((acc, m) => acc + m.flashcards.length, 0);
+      const payload = {
+        name: state.studentName || 'Anonymous',
+        section: state.studentSection || 'Unassigned',
+        event: eventLabel,
+        module: modTitle,
+        score: score,
+        total: total,
+        xp: state.xp,
+        lessonsDone: `${state.completedLessons.length}/${totalLessons}`,
+        cardsKnown: `${state.knownCards.length}/${totalCards}`
+      };
+      try {
+        fetch(url, {
+          method: 'POST',
+          mode: 'no-cors',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify(payload)
+        }).catch(() => {});
+      } catch (e) {}
+    }
+
+    function buildReceiptString() {
+      const name = (state.studentName || 'Guest').replace(/\|/g, '');
+      const sec = (state.studentSection || 'G9').replace(/\|/g, '');
+      const mScores = MODULES.map(m => {
+        const s = state.quizScores[m.id] || 0;
+        const pct = Math.round((s / m.quiz.length) * 100);
+        return `M${m.number}:${s}/${m.quiz.length}(${pct}%)`;
+      }).join('|');
+      const dateStr = new Date().toISOString().slice(0, 10);
+      return `G9SCI|${name}|${sec}|${mScores}|XP:${state.xp}|${dateStr}`;
+    }
+
+    function openProgressModal(tab = 'report') {
+      const m = document.getElementById('progress-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+      switchProgressModalTab(tab);
+    }
+
+    function closeProgressModal() {
+      const m = document.getElementById('progress-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function switchProgressModalTab(tab) {
+      const repBody = document.getElementById('progress-modal-report-body');
+      const teaBody = document.getElementById('progress-modal-teacher-body');
+      const btnRep = document.getElementById('tab-btn-report');
+      const btnTea = document.getElementById('tab-btn-teacher');
+
+      if (tab === 'report') {
+        repBody.classList.remove('hidden');
+        teaBody.classList.add('hidden');
+        btnRep.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition';
+        btnTea.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-cosmos-800 text-slate-700 dark:text-slate-300 transition';
+        renderProgressReportBody();
+      } else {
+        repBody.classList.add('hidden');
+        teaBody.classList.remove('hidden');
+        btnTea.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-indigo-600 text-white transition';
+        btnRep.className = 'px-3.5 py-2 rounded-xl text-xs font-bold bg-slate-100 dark:bg-cosmos-800 text-slate-700 dark:text-slate-300 transition';
+        document.getElementById('input-webhook-url').value = getActiveWebhook();
+      }
+    }
+
+    function renderProgressReportBody() {
+      const totalLessons = MODULES.reduce((acc, m) => acc + m.lessons.length, 0);
+      const totalCards = MODULES.reduce((acc, m) => acc + m.flashcards.length, 0);
+      const receipt = buildReceiptString();
+      const hasWebhook = Boolean(getActiveWebhook());
+
+      document.getElementById('progress-modal-report-body').innerHTML = `
+        <div class="bg-slate-50 dark:bg-cosmos-800/80 rounded-2xl p-4 border border-slate-200 dark:border-slate-700 mb-4">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+            <div>
+              <div class="text-xs text-slate-400">Student</div>
+              <div class="font-bold text-base text-slate-900 dark:text-white">${state.studentName || 'Guest Student'} <span class="text-xs font-normal text-indigo-400">(${state.studentSection || 'No Section'})</span></div>
+            </div>
+            <button onclick="closeProgressModal(); openStudentModal();" class="text-xs font-bold text-indigo-500 hover:underline">Edit Name</button>
+          </div>
+
+          <div class="grid grid-cols-3 gap-2 text-center mb-4">
+            <div class="bg-white dark:bg-cosmos-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+              <div class="text-[11px] text-slate-400">Lessons Done</div>
+              <div class="font-mono font-bold text-sm">${state.completedLessons.length} / ${totalLessons}</div>
+            </div>
+            <div class="bg-white dark:bg-cosmos-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+              <div class="text-[11px] text-slate-400">Cards Mastered</div>
+              <div class="font-mono font-bold text-sm">${state.knownCards.length} / ${totalCards}</div>
+            </div>
+            <div class="bg-white dark:bg-cosmos-900 p-2.5 rounded-xl border border-slate-200 dark:border-slate-800">
+              <div class="text-[11px] text-slate-400">Total XP</div>
+              <div class="font-mono font-bold text-sm text-amber-500">${state.xp} XP</div>
+            </div>
+          </div>
+
+          <div class="space-y-2">
+            ${MODULES.map(m => {
+              const sc = state.quizScores[m.id] || 0;
+              const pct = Math.round((sc / m.quiz.length) * 100);
+              return `
+                <div class="flex items-center justify-between text-xs bg-white dark:bg-cosmos-900 px-3 py-2 rounded-xl border border-slate-200 dark:border-slate-800">
+                  <span class="font-semibold">${m.icon} Module ${m.number}: ${m.title}</span>
+                  <span class="font-mono font-bold ${sc >= 6 ? 'text-emerald-500' : 'text-slate-400'}">${sc}/${m.quiz.length} (${pct}%)</span>
+                </div>
+              `;
+            }).join('')}
+          </div>
+        </div>
+
+        <div class="mb-4">
+          <label class="block text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-1">Verifiable Completion Code (Paste in Google Form / LMS / Chat)</label>
+          <div class="flex gap-2">
+            <input id="receipt-input" type="text" readonly value="${receipt}" class="flex-1 px-3 py-2 rounded-xl bg-slate-950 text-cyan-300 font-mono text-xs border border-slate-800" />
+            <button onclick="copyReceiptCode()" class="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold shrink-0">📋 Copy Code</button>
+          </div>
+        </div>
+
+        <div class="flex flex-wrap items-center justify-between gap-2 pt-2">
+          <button onclick="downloadCsvReport()" class="px-4 py-2.5 rounded-xl bg-slate-100 dark:bg-cosmos-800 hover:bg-slate-200 dark:hover:bg-cosmos-700 text-xs font-bold transition">
+            ⬇️ Download CSV Score Sheet
+          </button>
+          ${hasWebhook ? `
+            <button onclick="manualSyncNow()" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow transition">
+              ☁️ Sync Now to Teacher Sheet
+            </button>
+          ` : `
+            <span class="text-[11px] text-slate-400">Tip: Submit the Completion Code above to your teacher.</span>
+          `}
+        </div>
+      `;
+    }
+
+    function copyReceiptCode() {
+      const inp = document.getElementById('receipt-input');
+      inp.select();
+      document.execCommand('copy');
+      showToast('Completion code copied to clipboard!', '📋');
+    }
+
+    function copyAppsScriptCode() {
+      const ta = document.getElementById('apps-script-code');
+      ta.select();
+      document.execCommand('copy');
+      showToast('Apps Script copied! Paste in Google Sheets.', '📋');
+    }
+
+    function saveWebhookUrl() {
+      const url = document.getElementById('input-webhook-url').value.trim();
+      state.webhookUrl = url;
+      saveState();
+      showToast(url ? 'Teacher Google Sheet URL saved!' : 'Webhook URL cleared.', '☁️');
+    }
+
+    function manualSyncNow() {
+      syncProgressToTeacher('Manual Report Sync', 'All Modules', state.xp, 100);
+      showToast('Progress synced to Teacher Google Sheet!', '☁️');
+    }
+
+    function downloadCsvReport() {
+      const rows = [
+        ['Student Name', 'Section', 'Date', 'Total XP', 'Lessons Completed', 'Flashcards Mastered', 'M1 Quiz', 'M2 Quiz', 'M3 Quiz', 'M4 Quiz'],
+        [
+          `"${(state.studentName || 'Guest').replace(/"/g, '""')}"`,
+          `"${(state.studentSection || 'Grade 9').replace(/"/g, '""')}"`,
+          new Date().toISOString().slice(0, 10),
+          state.xp,
+          state.completedLessons.length,
+          state.knownCards.length,
+          `${state.quizScores.mod1 || 0}/8`,
+          `${state.quizScores.mod2 || 0}/8`,
+          `${state.quizScores.mod3 || 0}/8`,
+          `${state.quizScores.mod4 || 0}/8`
+        ]
+      ];
+      const csvContent = 'data:text/csv;charset=utf-8,' + rows.map(e => e.join(',')).join('\n');
+      const link = document.createElement('a');
+      link.setAttribute('href', encodeURI(csvContent));
+      link.setAttribute('download', `TerraCosmos9_Progress_${(state.studentName || 'Student').replace(/\s+/g, '_')}.csv`);
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('CSV score sheet downloaded!', '⬇️');
+    }
+
+    // =========================================================================
+    // 4. NAVIGATION
+    // =========================================================================
+    function navigateHome() {
+      currentView = 'dashboard';
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function openModule(modId, tab = 'lessons') {
+      activeModuleId = modId;
+      activeTab = tab;
+      currentView = 'module';
+      if (tab === 'flashcards') initFlashcards(modId);
+      if (tab === 'quiz') initQuiz(modId);
+      render();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+
+    function switchTab(tab) {
+      activeTab = tab;
+      if (tab === 'flashcards') initFlashcards(activeModuleId);
+      if (tab === 'quiz') initQuiz(activeModuleId);
+      render();
+    }
+
+    // =========================================================================
+    // 5. DASHBOARD VIEW
+    // =========================================================================
+    function renderDashboard() {
+      const overallPct = calculateOverallProgress();
+      const totalLessons = MODULES.reduce((acc, m) => acc + m.lessons.length, 0);
+      const totalCards = MODULES.reduce((acc, m) => acc + m.flashcards.length, 0);
+      const masteredModules = MODULES.filter(m => (state.quizScores[m.id] || 0) >= 6).length;
+
+      return `
+        <!-- Hero Welcome Banner -->
+        <section class="relative overflow-hidden rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-cyan-950 text-white p-6 sm:p-10 mb-8 border border-indigo-500/25 shadow-2xl">
+          <div class="absolute -top-24 -right-24 w-72 h-72 bg-indigo-500/20 rounded-full blur-3xl pointer-events-none"></div>
+          <div class="absolute -bottom-24 -left-24 w-72 h-72 bg-cyan-500/20 rounded-full blur-3xl pointer-events-none"></div>
+          
+          <div class="relative z-10 flex flex-col lg:flex-row lg:items-center justify-between gap-8">
+            <div class="max-w-2xl">
+              <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/10 border border-white/15 text-cyan-300 text-xs font-semibold mb-4">
+                <span>🌍</span>
+                <span>Interactive Grade 9 Earth & Space Science Hub</span>
+              </div>
+              <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight mb-3 leading-tight">
+                Master Earth’s Dynamic History & The Solar System
+              </h1>
+              <p class="text-slate-300 text-sm sm:text-base leading-relaxed mb-6">
+                Explore interactive seismic wave & plate tectonic labs, simulate radioactive half-lives, trace comets and meteorites, and test your readiness with instant-feedback quizzes.
+              </p>
+              <div class="flex flex-wrap gap-3">
+                <button onclick="openModule('mod1', 'lessons')" class="px-5 py-3 rounded-xl bg-indigo-500 hover:bg-indigo-400 text-white font-bold text-sm shadow-lg shadow-indigo-500/30 transition flex items-center gap-2">
+                  <span>Start Learning</span>
+                  <span>→</span>
+                </button>
+                <button onclick="openModule('mod1', 'lab')" class="px-5 py-3 rounded-xl bg-white/10 hover:bg-white/20 text-white font-semibold text-sm border border-white/15 transition flex items-center gap-2">
+                  <span>🔬</span>
+                  <span>Jump to Visual Labs</span>
+                </button>
+              </div>
+            </div>
+
+            <!-- Stats Summary Card -->
+            <div class="bg-white/5 backdrop-blur-md border border-white/10 rounded-2xl p-5 sm:p-6 min-w-[260px] lg:w-80">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-semibold uppercase tracking-wider text-slate-300">Course Mastery</span>
+                <span class="text-2xl font-extrabold font-mono text-emerald-400">${overallPct}%</span>
+              </div>
+              <div class="w-full h-3 bg-slate-800 rounded-full overflow-hidden mb-5">
+                <div class="h-full bg-gradient-to-r from-indigo-400 via-cyan-400 to-emerald-400 transition-all duration-500" style="width: ${overallPct}%"></div>
+              </div>
+              <div class="grid grid-cols-3 gap-2 text-center">
+                <div class="bg-white/5 rounded-xl p-2.5">
+                  <div class="text-lg font-bold font-mono text-white">${state.completedLessons.length}/${totalLessons}</div>
+                  <div class="text-[11px] text-slate-400">Lessons</div>
+                </div>
+                <div class="bg-white/5 rounded-xl p-2.5">
+                  <div class="text-lg font-bold font-mono text-cyan-300">${state.knownCards.length}/${totalCards}</div>
+                  <div class="text-[11px] text-slate-400">Cards</div>
+                </div>
+                <div class="bg-white/5 rounded-xl p-2.5">
+                  <div class="text-lg font-bold font-mono text-amber-300">${masteredModules}/4</div>
+                  <div class="text-[11px] text-slate-400">Badges</div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 4 Learning Modules Grid -->
+        <div class="flex items-center justify-between mb-5">
+          <div>
+            <h2 class="text-xl sm:text-2xl font-bold tracking-tight">Curriculum Modules</h2>
+            <p class="text-sm text-slate-500 dark:text-slate-400">Select a module to explore lessons, interactive visual simulations, flashcards, and quizzes.</p>
+          </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+          ${MODULES.map(mod => {
+            const lessonsDone = mod.lessons.filter(l => state.completedLessons.includes(l.id)).length;
+            const cardsKnown = mod.flashcards.filter((_, idx) => state.knownCards.includes(`${mod.id}_${idx}`)).length;
+            const bestScore = state.quizScores[mod.id] || 0;
+            const isMastered = bestScore >= 6;
+            const modPct = Math.round(((lessonsDone / mod.lessons.length) * 0.4 + (cardsKnown / mod.flashcards.length) * 0.25 + (bestScore / mod.quiz.length) * 0.35) * 100);
+
+            return `
+              <article class="group relative bg-white dark:bg-cosmos-900 rounded-2xl border border-slate-200 dark:border-slate-800 hover:border-indigo-500/60 dark:hover:border-indigo-400/50 p-6 shadow-sm hover:shadow-xl transition-all duration-300 flex flex-col justify-between">
+                <div>
+                  <div class="flex items-start justify-between gap-4 mb-4">
+                    <div class="flex items-center gap-3.5">
+                      <div class="w-12 h-12 rounded-2xl bg-gradient-to-br ${mod.accent} flex items-center justify-center text-2xl shadow-md">
+                        ${mod.icon}
+                      </div>
+                      <div>
+                        <div class="flex items-center gap-2">
+                          <span class="text-xs font-mono font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Module ${mod.number}</span>
+                          ${isMastered ? `<span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">🏅 Mastered</span>` : ''}
+                        </div>
+                        <h3 class="text-lg font-bold text-slate-900 dark:text-white group-hover:text-indigo-600 dark:group-hover:text-indigo-300 transition-colors">${mod.title}</h3>
+                      </div>
+                    </div>
+                  </div>
+
+                  <p class="text-sm text-slate-600 dark:text-slate-400 mb-5 leading-relaxed">${mod.subtitle}</p>
+
+                  <!-- Progress Bar -->
+                  <div class="mb-5">
+                    <div class="flex justify-between text-xs font-semibold mb-1.5">
+                      <span class="text-slate-500 dark:text-slate-400">Module Progress</span>
+                      <span class="font-mono text-slate-700 dark:text-slate-200">${modPct}%</span>
+                    </div>
+                    <div class="w-full h-2 bg-slate-100 dark:bg-cosmos-800 rounded-full overflow-hidden">
+                      <div class="h-full bg-gradient-to-r ${mod.accent} transition-all duration-500" style="width: ${modPct}%"></div>
+                    </div>
+                  </div>
+
+                  <!-- Mini Metrics -->
+                  <div class="grid grid-cols-3 gap-2 mb-6 text-xs">
+                    <div class="bg-slate-50 dark:bg-cosmos-800/70 rounded-xl p-2.5 border border-slate-100 dark:border-slate-800">
+                      <span class="block text-slate-400 text-[11px]">Lessons</span>
+                      <span class="font-bold font-mono text-slate-800 dark:text-slate-200">${lessonsDone} / ${mod.lessons.length}</span>
+                    </div>
+                    <div class="bg-slate-50 dark:bg-cosmos-800/70 rounded-xl p-2.5 border border-slate-100 dark:border-slate-800">
+                      <span class="block text-slate-400 text-[11px]">Flashcards</span>
+                      <span class="font-bold font-mono text-slate-800 dark:text-slate-200">${cardsKnown} / ${mod.flashcards.length}</span>
+                    </div>
+                    <div class="bg-slate-50 dark:bg-cosmos-800/70 rounded-xl p-2.5 border border-slate-100 dark:border-slate-800">
+                      <span class="block text-slate-400 text-[11px]">Best Quiz</span>
+                      <span class="font-bold font-mono text-slate-800 dark:text-slate-200">${bestScore} / ${mod.quiz.length}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <!-- Action Buttons -->
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2 border-t border-slate-100 dark:border-slate-800/80">
+                  <button onclick="openModule('${mod.id}', 'lessons')" class="px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-bold transition text-center">
+                    📖 Lessons
+                  </button>
+                  <button onclick="openModule('${mod.id}', 'lab')" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-cosmos-800 hover:bg-slate-200 dark:hover:bg-cosmos-700 text-slate-800 dark:text-slate-200 text-xs font-semibold transition text-center">
+                    🔬 Visual Lab
+                  </button>
+                  <button onclick="openModule('${mod.id}', 'flashcards')" class="px-3 py-2.5 rounded-xl bg-slate-100 dark:bg-cosmos-800 hover:bg-slate-200 dark:hover:bg-cosmos-700 text-slate-800 dark:text-slate-200 text-xs font-semibold transition text-center">
+                    🗂️ Cards
+                  </button>
+                  <button onclick="openModule('${mod.id}', 'quiz')" class="px-3 py-2.5 rounded-xl bg-emerald-600/15 hover:bg-emerald-600/25 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-xs font-bold transition text-center">
+                    ✅ Quiz
+                  </button>
+                </div>
+              </article>
+            `;
+          }).join('')}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 6. MODULE WORKSPACE VIEW
+    // =========================================================================
+    function renderModuleWorkspace() {
+      const mod = MODULES.find(m => m.id === activeModuleId) || MODULES[0];
+      const bestScore = state.quizScores[mod.id] || 0;
+
+      const tabs = [
+        { id: 'lessons', label: 'Clickable Lessons', icon: '📖' },
+        { id: 'lab', label: 'Interactive Visual Lab', icon: '🔬' },
+        { id: 'flashcards', label: 'Flashcards', icon: '🗂️' },
+        { id: 'quiz', label: 'Practice Quiz', icon: '✅' }
+      ];
+
+      let tabContent = '';
+      if (activeTab === 'lessons') tabContent = renderLessonsTab(mod);
+      else if (activeTab === 'lab') tabContent = renderVisualLabTab(mod);
+      else if (activeTab === 'flashcards') tabContent = renderFlashcardsTab(mod);
+      else if (activeTab === 'quiz') tabContent = renderQuizTab(mod);
+
+      return `
+        <!-- Breadcrumb & Module Switcher -->
+        <div class="flex flex-wrap items-center justify-between gap-3 mb-6">
+          <button onclick="navigateHome()" class="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 dark:text-slate-300 hover:text-indigo-500 dark:hover:text-indigo-400 transition">
+            <span>←</span>
+            <span>Back to All Modules</span>
+          </button>
+
+          <div class="flex items-center gap-1.5 overflow-x-auto pb-1">
+            ${MODULES.map(m => `
+              <button onclick="openModule('${m.id}', '${activeTab}')" class="px-3 py-1.5 rounded-lg text-xs font-bold transition whitespace-nowrap ${m.id === mod.id ? 'bg-indigo-600 text-white shadow' : 'bg-white dark:bg-cosmos-900 text-slate-600 dark:text-slate-400 border border-slate-200 dark:border-slate-800 hover:border-indigo-400'}">
+                M${m.number}: ${m.icon}
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Module Header Card -->
+        <div class="rounded-3xl bg-white dark:bg-cosmos-900 border border-slate-200 dark:border-slate-800 p-6 sm:p-8 mb-6 shadow-sm">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div class="flex items-center gap-4">
+              <div class="w-14 h-14 rounded-2xl bg-gradient-to-br ${mod.accent} flex items-center justify-center text-3xl shadow-lg shrink-0">
+                ${mod.icon}
+              </div>
+              <div>
+                <div class="flex items-center gap-2 mb-1">
+                  <span class="text-xs font-mono font-bold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Module ${mod.number}</span>
+                  ${bestScore >= 6 ? `<span class="px-2.5 py-0.5 rounded-full text-xs font-bold bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border border-emerald-500/30">🏅 Quiz Mastered (${bestScore}/${mod.quiz.length})</span>` : ''}
+                </div>
+                <h1 class="text-2xl sm:text-3xl font-extrabold text-slate-900 dark:text-white">${mod.title}</h1>
+                <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">${mod.subtitle}</p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Navigation Tabs -->
+          <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-6 pt-6 border-t border-slate-100 dark:border-slate-800">
+            ${tabs.map(t => `
+              <button onclick="switchTab('${t.id}')" class="flex items-center justify-center gap-2 px-4 py-3 rounded-xl text-xs sm:text-sm font-bold transition ${activeTab === t.id ? 'bg-indigo-600 text-white shadow-lg shadow-indigo-600/25' : 'bg-slate-100 dark:bg-cosmos-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-cosmos-700'}">
+                <span>${t.icon}</span>
+                <span>${t.label}</span>
+              </button>
+            `).join('')}
+          </div>
+        </div>
+
+        <!-- Active Tab Body -->
+        <div>${tabContent}</div>
+      `;
+    }
+
+    // =========================================================================
+    // 7. TAB 1: CLICKABLE LESSONS
+    // =========================================================================
+    function toggleLessonComplete(lessonId) {
+      const idx = state.completedLessons.indexOf(lessonId);
+      if (idx === -1) {
+        state.completedLessons.push(lessonId);
+        state.xp += 25;
+        showToast('Lesson completed! +25 XP', '🎓');
+        syncProgressToTeacher('Lesson Completed', lessonId, 1, 1);
+      } else {
+        state.completedLessons.splice(idx, 1);
+        state.xp = Math.max(0, state.xp - 25);
+        showToast('Lesson marked incomplete', '↩️');
+      }
+      saveState();
+      render();
+    }
+
+    function renderLessonsTab(mod) {
+      return `
+        <div class="space-y-5">
+          ${mod.lessons.map((lesson, idx) => {
+            const isDone = state.completedLessons.includes(lesson.id);
+            return `
+              <div class="bg-white dark:bg-cosmos-900 rounded-2xl border ${isDone ? 'border-emerald-500/40' : 'border-slate-200 dark:border-slate-800'} p-6 shadow-sm transition-all">
+                <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-100 dark:border-slate-800">
+                  <div>
+                    <div class="flex items-center gap-2 text-xs font-mono font-bold text-indigo-600 dark:text-indigo-400 mb-1">
+                      <span>LESSON ${idx + 1}</span>
+                      <span>•</span>
+                      <span>⏱ ${lesson.duration}</span>
+                    </div>
+                    <h3 class="text-xl font-bold text-slate-900 dark:text-white">${lesson.title}</h3>
+                    <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">${lesson.summary}</p>
+                  </div>
+                  <button onclick="toggleLessonComplete('${lesson.id}')" class="px-4 py-2.5 rounded-xl text-xs font-bold transition shrink-0 flex items-center justify-center gap-2 ${isDone ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/40' : 'bg-indigo-600 hover:bg-indigo-500 text-white shadow'}">
+                    <span>${isDone ? '✓ Completed (+25 XP)' : 'Mark Lesson Complete'}</span>
+                  </button>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mt-5">
+                  ${lesson.keyPoints.map(kp => `
+                    <div class="p-4 rounded-xl bg-slate-50 dark:bg-cosmos-800/70 border border-slate-200/70 dark:border-slate-700/60">
+                      <h4 class="font-bold text-sm text-indigo-700 dark:text-indigo-300 mb-1.5 flex items-center gap-2">
+                        <span class="w-2 h-2 rounded-full bg-indigo-500"></span>
+                        ${kp.term}
+                      </h4>
+                      <p class="text-sm text-slate-700 dark:text-slate-300 leading-relaxed">${kp.desc}</p>
+                    </div>
+                  `).join('')}
+                </div>
+              </div>
+            `;
+          }).join('')}
+
+          <div class="flex justify-end pt-2">
+            <button onclick="switchTab('lab')" class="px-6 py-3 rounded-xl bg-gradient-to-r from-indigo-600 to-cyan-600 hover:opacity-95 text-white font-bold text-sm shadow-lg transition">
+              Next: Explore Interactive Visual Lab 🔬 →
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 8. TAB 2: INTERACTIVE VISUAL LABS (Custom SVG Simulations per Module)
+    // =========================================================================
+    function setLabProp(key, val) {
+      labState[key] = val;
+      render();
+    }
+
+    function toggleRockLayerPuzzle(layerName) {
+      const idx = labState.rockOrderUser.indexOf(layerName);
+      if (idx !== -1) {
+        labState.rockOrderUser.splice(idx, 1);
+      } else {
+        labState.rockOrderUser.push(layerName);
+      }
+      if (labState.rockOrderUser.length === 4) {
+        const correct = ['Limestone (Bottom)', 'Siltstone (Middle)', 'Fault (Cuts Layers)', 'Basalt Flow (Top)'];
+        const isCorrect = labState.rockOrderUser.every((v, i) => v === correct[i]);
+        if (isCorrect) {
+          state.xp += 20;
+          saveState();
+          showToast('Stratigraphy Puzzle Solved! +20 XP', '🪨');
+        }
+      }
+      render();
+    }
+
+    function resetRockPuzzle() {
+      labState.rockOrderUser = [];
+      render();
+    }
+
+    function renderVisualLabTab(mod) {
+      // MODULE 1 LAB: Plate Boundaries + Earth Cross-Section & S-Wave Shadow Zone
+      if (mod.id === 'mod1') {
+        const b = labState.boundaryType;
+        const w = labState.waveType;
+
+        const boundaryInfo = {
+          divergent: {
+            title: 'Divergent Boundary (Pulling Apart)',
+            desc: 'Two tectonic plates move AWAY from each other. Magma rises from the mantle to fill the gap, cooling to form new crust (e.g., Mid-Atlantic Ridge).',
+            svg: `
+              <svg viewBox="0 0 400 180" class="w-full h-48 rounded-xl bg-sky-950/80 border border-slate-700">
+                <!-- Mantle -->
+                <rect x="0" y="110" width="400" height="70" fill="#ea580c" />
+                <!-- Rising Magma Plume -->
+                <polygon points="155,180 200,72 245,180" fill="#facc15" class="animate-pulse-slow" />
+                <!-- Left Plate -->
+                <rect x="20" y="65" width="155" height="45" rx="4" fill="#78350f" stroke="#d97706" stroke-width="2" />
+                <rect x="20" y="55" width="155" height="14" rx="3" fill="#15803d" />
+                <path d="M130 88 H65 M65 88 L80 78 M65 88 L80 98" stroke="#ffffff" stroke-width="4" stroke-linecap="round" />
+                <!-- Right Plate -->
+                <rect x="225" y="65" width="155" height="45" rx="4" fill="#78350f" stroke="#d97706" stroke-width="2" />
+                <rect x="225" y="55" width="155" height="14" rx="3" fill="#15803d" />
+                <path d="M270 88 H335 M335 88 L320 78 M335 88 L320 98" stroke="#ffffff" stroke-width="4" stroke-linecap="round" />
+                <text x="200" y="28" text-anchor="middle" fill="#fde047" font-size="13" font-weight="bold">← Plates Move Away | New Crust Forms →</text>
+              </svg>
+            `
+          },
+          convergent: {
+            title: 'Convergent Boundary (Colliding / Subduction)',
+            desc: 'Plates move TOWARD each other. The thinner, denser oceanic crust sinks (subducts) beneath the thicker, less dense continental crust, forming trenches and volcanoes.',
+            svg: `
+              <svg viewBox="0 0 400 180" class="w-full h-48 rounded-xl bg-sky-950/80 border border-slate-700">
+                <rect x="0" y="115" width="400" height="65" fill="#ea580c" />
+                <!-- Subducting Oceanic Plate (Dense & Thin) -->
+                <polygon points="20,75 195,75 265,155 245,168 180,92 20,92" fill="#1e3a8a" stroke="#60a5fa" stroke-width="2" />
+                <path d="M60 83 H135 M135 83 L122 75 M135 83 L122 91" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+                <!-- Continental Plate (Thick & Less Dense) -->
+                <polygon points="190,50 380,50 380,115 215,115" fill="#78350f" stroke="#d97706" stroke-width="2" />
+                <polygon points="255,50 280,25 305,50" fill="#991b1b" />
+                <path d="M340 83 H265 M265 83 L278 75 M265 83 L278 91" stroke="#ffffff" stroke-width="3.5" stroke-linecap="round" />
+                <text x="200" y="20" text-anchor="middle" fill="#93c5fd" font-size="12" font-weight="bold">Dense Oceanic Crust Subducts Under Continental Crust</text>
+              </svg>
+            `
+          },
+          transform: {
+            title: 'Transform Boundary (Sliding Horizontally)',
+            desc: 'Two plates grind horizontally past each other along a fault line. Crust is neither created nor destroyed, but locked friction releases strong earthquakes.',
+            svg: `
+              <svg viewBox="0 0 400 180" class="w-full h-48 rounded-xl bg-sky-950/80 border border-slate-700">
+                <!-- Top-down view of two plates -->
+                <rect x="40" y="35" width="320" height="52" rx="6" fill="#92400e" stroke="#f59e0b" stroke-width="2" />
+                <rect x="40" y="93" width="320" height="52" rx="6" fill="#78350f" stroke="#d97706" stroke-width="2" />
+                <!-- Fault line -->
+                <line x1="25" y1="90" x2="375" y2="90" stroke="#ef4444" stroke-width="4" stroke-dasharray="8 6" class="animate-dash" />
+                <!-- Arrows -->
+                <path d="M110 61 H290 M290 61 L272 50 M290 61 L272 72" stroke="#ffffff" stroke-width="4" stroke-linecap="round" />
+                <path d="M290 119 H110 M110 119 L128 108 M110 119 L128 130" stroke="#ffffff" stroke-width="4" stroke-linecap="round" />
+                <text x="200" y="166" text-anchor="middle" fill="#fca5a5" font-size="12" font-weight="bold">Horizontal Shearing Motion Along Fault Line</text>
+              </svg>
+            `
+          }
+        };
+
+        return `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Lab 1A: Interactive Plate Boundary Simulator -->
+            <div class="bg-white dark:bg-cosmos-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-mono font-bold uppercase text-amber-500">Interactive Lab 1A</span>
+                <span class="text-xs text-slate-400">Click boundary types</span>
+              </div>
+              <h3 class="text-lg font-bold mb-4">Tectonic Plate Boundary Visualizer</h3>
+              
+              <div class="grid grid-cols-3 gap-2 mb-4">
+                ${['divergent', 'convergent', 'transform'].map(type => `
+                  <button onclick="setLabProp('boundaryType', '${type}')" class="py-2 px-3 rounded-xl text-xs font-bold capitalize transition ${b === type ? 'bg-amber-500 text-slate-950 shadow' : 'bg-slate-100 dark:bg-cosmos-800 text-slate-700 dark:text-slate-300'}">
+                    ${type}
+                  </button>
+                `).join('')}
+              </div>
+
+              ${boundaryInfo[b].svg}
+
+              <div class="mt-4 p-4 rounded-xl bg-slate-50 dark:bg-cosmos-800/80 border border-slate-200 dark:border-slate-700">
+                <h4 class="font-bold text-sm text-amber-600 dark:text-amber-400 mb-1">${boundaryInfo[b].title}</h4>
+                <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${boundaryInfo[b].desc}</p>
+              </div>
+            </div>
+
+            <!-- Lab 1B: Earth Interior & Seismic Wave Shadow Zone -->
+            <div class="bg-white dark:bg-cosmos-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+              <div class="flex items-center justify-between mb-3">
+                <span class="text-xs font-mono font-bold uppercase text-cyan-500">Interactive Lab 1B</span>
+                <span class="text-xs text-slate-400">Toggle seismic waves</span>
+              </div>
+              <h3 class="text-lg font-bold mb-4">Earth’s Layers & S-Wave Shadow Zone</h3>
+
+              <div class="grid grid-cols-3 gap-2 mb-4">
+                <button onclick="setLabProp('waveType', 'both')" class="py-2 px-2 rounded-xl text-xs font-bold transition ${w === 'both' ? 'bg-indigo-600 text-white' : 'bg-slate-100 dark:bg-cosmos-800 text-slate-700 dark:text-slate-300'}">Both P & S Waves</button>
+                <button onclick="setLabProp('waveType', 'p')" class="py-2 px-2 rounded-xl text-xs font-bold transition ${w === 'p' ? 'bg-cyan-500 text-slate-950' : 'bg-slate-100 dark:bg-cosmos-800 text-slate-700 dark:text-slate-300'}">P-Waves Only</button>
+                <button onclick="setLabProp('waveType', 's')" class="py-2 px-2 rounded-xl text-xs font-bold transition ${w === 's' ? 'bg-rose-500 text-white' : 'bg-slate-100 dark:bg-cosmos-800 text-slate-700 dark:text-slate-300'}">S-Waves Only</button>
+              </div>
+
+              <svg viewBox="0 0 360 230" class="w-full h-56 rounded-xl bg-slate-950 border border-slate-800">
+                <!-- Earth Layers -->
+                <circle cx="180" cy="115" r="98" fill="#78350f" stroke="#d97706" stroke-width="3" /> <!-- Crust/Mantle -->
+                <circle cx="180" cy="115" r="54" fill="#ea580c" stroke="#fdba74" stroke-width="1.5" /> <!-- Liquid Outer Core -->
+                <circle cx="180" cy="115" r="24" fill="#fef08a" /> <!-- Solid Inner Core -->
+
+                <!-- Earthquake Epicenter at Top -->
+                <circle cx="180" cy="17" r="6" fill="#ef4444" class="animate-ping" />
+                <circle cx="180" cy="17" r="5" fill="#ef4444" />
+                <text x="180" y="10" text-anchor="middle" fill="#fca5a5" font-size="9" font-weight="bold">EPICENTER</text>
+
+                <!-- P-Waves (Pass through Outer & Inner Core with Refraction) -->
+                ${(w === 'both' || w === 'p') ? `
+                  <path d="M180 17 Q115 70 92 160" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-dasharray="5 3" class="animate-dash" />
+                  <path d="M180 17 Q245 70 268 160" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-dasharray="5 3" class="animate-dash" />
+                  <path d="M180 17 L162 65 L170 165 L155 210" fill="none" stroke="#22d3ee" stroke-width="2.5" />
+                  <path d="M180 17 L198 65 L190 165 L205 210" fill="none" stroke="#22d3ee" stroke-width="2.5" />
+                ` : ''}
+
+                <!-- S-Waves (Blocked by Liquid Outer Core -> Shadow Zone!) -->
+                ${(w === 'both' || w === 's') ? `
+                  <path d="M180 17 Q105 60 85 135" fill="none" stroke="#fb7185" stroke-width="2.5" />
+                  <path d="M180 17 Q255 60 275 135" fill="none" stroke="#fb7185" stroke-width="2.5" />
+                  <!-- Blocked rays stopping at outer core boundary -->
+                  <path d="M180 17 L145 73" fill="none" stroke="#fb7185" stroke-width="2.5" />
+                  <text x="142" y="75" fill="#fb7185" font-size="11" font-weight="bold">✕</text>
+                  <path d="M180 17 L215 73" fill="none" stroke="#fb7185" stroke-width="2.5" />
+                  <text x="212" y="75" fill="#fb7185" font-size="11" font-weight="bold">✕</text>
+                  <!-- S-Wave Shadow Zone Arc -->
+                  <path d="M98 170 A 98 98 0 0 0 262 170" fill="none" stroke="#f43f5e" stroke-width="5" opacity="0.65" />
+                  <text x="180" y="224" text-anchor="middle" fill="#fda4af" font-size="10" font-weight="bold">S-WAVE SHADOW ZONE (Blocked by Liquid Outer Core)</text>
+                ` : ''}
+
+                <!-- Layer Labels -->
+                <text x="180" y="118" text-anchor="middle" fill="#422006" font-size="8" font-weight="bold">SOLID INNER</text>
+                <text x="180" y="154" text-anchor="middle" fill="#fff7ed" font-size="8" font-weight="bold">LIQUID OUTER CORE</text>
+              </svg>
+
+              <div class="mt-4 flex flex-wrap gap-3 text-xs">
+                <span class="inline-flex items-center gap-1.5 text-cyan-600 dark:text-cyan-300 font-semibold"><span class="w-3 h-1 bg-cyan-400 inline-block"></span> P-Waves (Compression: Solids & Liquids)</span>
+                <span class="inline-flex items-center gap-1.5 text-rose-600 dark:text-rose-300 font-semibold"><span class="w-3 h-1 bg-rose-400 inline-block"></span> S-Waves (Transverse: Solids Only)</span>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // MODULE 2 LAB: Half-Life Decay Curve Simulator & Stratigraphy Puzzle
+      if (mod.id === 'mod2') {
+        const hl = labState.halfLives;
+        const parentPct = 100 / Math.pow(2, hl);
+        const daughterPct = 100 - parentPct;
+        const totalAtoms = 16;
+        const parentCount = Math.round((parentPct / 100) * totalAtoms);
+
+        const puzzleChoices = ['Basalt Flow (Top)', 'Siltstone (Middle)', 'Fault (Cuts Layers)', 'Limestone (Bottom)'];
+        const correctOrder = ['Limestone (Bottom)', 'Siltstone (Middle)', 'Fault (Cuts Layers)', 'Basalt Flow (Top)'];
+        const isSolved = labState.rockOrderUser.length === 4 && labState.rockOrderUser.every((v, i) => v === correctOrder[i]);
+
+        return `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Lab 2A: Radioactive Half-Life Simulator -->
+            <div class="bg-white dark:bg-cosmos-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-mono font-bold uppercase text-emerald-500">Interactive Lab 2A</span>
+                <span class="text-xs font-mono font-bold bg-emerald-500/15 text-emerald-500 px-2.5 py-0.5 rounded-full">${hl} Half-Lives Elapsed</span>
+              </div>
+              <h3 class="text-lg font-bold mb-1">Radioactive Half-Life Decay Simulator</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Slide to observe how unstable Parent atoms decay into stable Daughter atoms.</p>
+
+              <!-- Half-Life Buttons -->
+              <div class="grid grid-cols-4 gap-2 mb-5">
+                ${[0, 1, 2, 3].map(n => `
+                  <button onclick="setLabProp('halfLives', ${n})" class="py-2 rounded-xl text-xs font-bold transition ${hl === n ? 'bg-emerald-600 text-white shadow' : 'bg-slate-100 dark:bg-cosmos-800 text-slate-700 dark:text-slate-300'}">
+                    ${n} Half-Life${n === 1 ? '' : 's'}
+                  </button>
+                `).join('')}
+              </div>
+
+              <!-- 16-Isotope Visual Grid -->
+              <div class="bg-slate-950 rounded-2xl p-5 border border-slate-800 mb-4">
+                <div class="grid grid-cols-8 gap-3 justify-items-center mb-4">
+                  ${Array.from({ length: totalAtoms }).map((_, i) => {
+                    const isParent = i < parentCount;
+                    return `<div class="w-7 h-7 rounded-full flex items-center justify-center text-[10px] font-bold shadow transition-all duration-300 ${isParent ? 'bg-rose-500 text-white ring-2 ring-rose-300/40' : 'bg-cyan-500 text-slate-950 ring-2 ring-cyan-300/40'}">${isParent ? 'P' : 'D'}</div>`;
+                  }).join('')}
+                </div>
+                <div class="grid grid-cols-2 gap-3 text-center pt-3 border-t border-slate-800">
+                  <div>
+                    <div class="text-xs text-rose-400 font-semibold">Parent Isotope (Red)</div>
+                    <div class="text-xl font-extrabold font-mono text-white">${parentPct}%</div>
+                  </div>
+                  <div>
+                    <div class="text-xs text-cyan-400 font-semibold">Daughter Isotope (Blue)</div>
+                    <div class="text-xl font-extrabold font-mono text-white">${daughterPct}%</div>
+                  </div>
+                </div>
+              </div>
+              <p class="text-xs text-slate-600 dark:text-slate-300">
+                <strong>Key Rule:</strong> Each half-life cuts the remaining Parent isotope in half (100% → 50% → 25% → 12.5%) at a constant, predictable rate.
+              </p>
+            </div>
+
+            <!-- Lab 2B: Interactive Stratigraphy / Relative Dating Puzzle -->
+            <div class="bg-white dark:bg-cosmos-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-mono font-bold uppercase text-indigo-500">Interactive Lab 2B</span>
+                <button onclick="resetRockPuzzle()" class="text-xs text-indigo-500 hover:underline font-semibold">Reset Order</button>
+              </div>
+              <h3 class="text-lg font-bold mb-1">Relative Dating Sequence Challenge</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mb-4">Inspect the cross-section below, then click the 4 features in order from <strong>OLDEST (1)</strong> to <strong>YOUNGEST (4)</strong>.</p>
+
+              <!-- Cross-section SVG -->
+              <svg viewBox="0 0 360 150" class="w-full h-36 rounded-xl bg-slate-900 border border-slate-700 mb-4">
+                <!-- Basalt on top -->
+                <rect x="20" y="15" width="320" height="30" fill="#475569" stroke="#94a3b8" />
+                <text x="180" y="34" text-anchor="middle" fill="#f8fafc" font-size="11" font-weight="bold">Basalt Lava Flow (Unbroken on Top)</text>
+                <!-- Siltstone offset by fault -->
+                <rect x="20" y="45" width="155" height="40" fill="#d97706" />
+                <rect x="185" y="53" width="155" height="40" fill="#d97706" />
+                <text x="95" y="69" text-anchor="middle" fill="#fffbeb" font-size="11" font-weight="bold">Siltstone</text>
+                <!-- Limestone offset by fault -->
+                <rect x="20" y="85" width="155" height="50" fill="#65a30d" />
+                <rect x="185" y="93" width="155" height="42" fill="#65a30d" />
+                <text x="95" y="114" text-anchor="middle" fill="#f7fee7" font-size="11" font-weight="bold">Limestone</text>
+                <!-- Fault cutting Limestone & Siltstone -->
+                <line x1="168" y1="138" x2="195" y2="45" stroke="#ef4444" stroke-width="4" />
+                <text x="235" y="116" fill="#fca5a5" font-size="11" font-weight="bold">← Fault Line</text>
+              </svg>
+
+              <!-- Clickable Buttons -->
+              <div class="grid grid-cols-2 gap-2 mb-3">
+                ${puzzleChoices.map(item => {
+                  const pos = labState.rockOrderUser.indexOf(item);
+                  return `
+                    <button onclick="toggleRockLayerPuzzle('${item}')" class="p-2.5 rounded-xl text-xs font-bold border text-left flex items-center justify-between transition ${pos !== -1 ? 'bg-indigo-600 text-white border-indigo-500' : 'bg-slate-50 dark:bg-cosmos-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400'}">
+                      <span>${item}</span>
+                      ${pos !== -1 ? `<span class="w-5 h-5 rounded-full bg-white text-indigo-700 flex items-center justify-center font-mono text-[11px]">${pos + 1}</span>` : ''}
+                    </button>
+                  `;
+                }).join('')}
+              </div>
+
+              ${labState.rockOrderUser.length === 4 ? `
+                <div class="p-3 rounded-xl text-xs font-semibold ${isSolved ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-300 border border-emerald-500/30' : 'bg-rose-500/15 text-rose-600 dark:text-rose-300 border border-rose-500/30'}">
+                  ${isSolved
+                    ? '✅ Spot on! Limestone (bottom) → Siltstone → Fault (cuts both) → Basalt Flow (covers the fault on top).'
+                    : '❌ Not quite! Remember: Bottom layer is oldest, and a fault is younger than the layers it breaks, while unbroken rock on top is youngest.'}
+                </div>
+              ` : ''}
+            </div>
+          </div>
+        `;
+      }
+
+      // MODULE 3 LAB: Comet Tail Solar Wind Visualizer & Meteoroid-Meteor-Meteorite Stage Explorer
+      if (mod.id === 'mod3') {
+        const deg = Number(labState.cometAngle);
+        const rad = (deg * Math.PI) / 180;
+        const sunX = 180, sunY = 115;
+        const rx = 135, ry = 75;
+        const cx = sunX + rx * Math.cos(rad);
+        const cy = sunY + ry * Math.sin(rad);
+        // Unit vector pointing AWAY from Sun
+        const dx = cx - sunX;
+        const dy = cy - sunY;
+        const dist = Math.hypot(dx, dy) || 1;
+        const ux = dx / dist;
+        const uy = dy / dist;
+        const tailX = cx + ux * 58;
+        const tailY = cy + uy * 58;
+
+        const st = labState.meteorStage;
+        const stageDetails = {
+          meteoroid: {
+            title: 'Stage 1: Meteoroid (In Outer Space)',
+            desc: 'A small rocky or iron-nickel metallic fragment orbiting the Sun, often shed by a comet or asteroid collision.'
+          },
+          meteor: {
+            title: 'Stage 2: Meteor ("Shooting Star" in Atmosphere)',
+            desc: 'As the meteoroid plunges into Earth’s atmosphere, rapid air compression and friction generate intense heat, producing a glowing streak of light.'
+          },
+          meteorite: {
+            title: 'Stage 3: Meteorite (Lands on Earth’s Surface)',
+            desc: 'If the rock survives atmospheric burn-up and hits the ground, it is a meteorite. Large impacts carve impact craters and give scientists clues about planetary cores.'
+          }
+        };
+
+        return `
+          <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <!-- Lab 3A: Comet Orbit & Tail Orientation -->
+            <div class="bg-white dark:bg-cosmos-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-mono font-bold uppercase text-indigo-500">Interactive Lab 3A</span>
+                <span class="text-xs text-slate-400">Drag orbital angle</span>
+              </div>
+              <h3 class="text-lg font-bold mb-1">Comet Orbit & Tail Direction Simulator</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Move the comet around the Sun. Notice how the glowing tail <strong>ALWAYS points away from the Sun</strong> due to solar wind!</p>
+
+              <input type="range" min="0" max="360" value="${deg}" oninput="setLabProp('cometAngle', this.value)" class="w-full accent-indigo-500 mb-3 cursor-pointer" />
+
+              <svg viewBox="0 0 360 230" class="w-full h-52 rounded-xl bg-slate-950 border border-slate-800">
+                <!-- Orbit Path -->
+                <ellipse cx="${sunX}" cy="${sunY}" rx="${rx}" ry="${ry}" fill="none" stroke="#334155" stroke-width="1.5" stroke-dasharray="4 4" />
+                <!-- Sun -->
+                <circle cx="${sunX}" cy="${sunY}" r="22" fill="#f59e0b" class="animate-pulse-slow" />
+                <circle cx="${sunX}" cy="${sunY}" r="16" fill="#fef08a" />
+                <text x="${sunX}" y="${sunY + 3}" text-anchor="middle" fill="#78350f" font-size="8" font-weight="bold">SUN</text>
+
+                <!-- Comet Tail (Pointing directly away from Sun) -->
+                <line x1="${cx}" y1="${cy}" x2="${tailX}" y2="${tailY}" stroke="#38bdf8" stroke-width="10" stroke-linecap="round" opacity="0.45" />
+                <line x1="${cx}" y1="${cy}" x2="${tailX}" y2="${tailY}" stroke="#e0f2fe" stroke-width="4" stroke-linecap="round" opacity="0.85" />
+                <!-- Comet Nucleus & Coma -->
+                <circle cx="${cx}" cy="${cy}" r="10" fill="#38bdf8" opacity="0.35" />
+                <circle cx="${cx}" cy="${cy}" r="5" fill="#ffffff" />
+                <text x="180" y="218" text-anchor="middle" fill="#7dd3fc" font-size="10" font-weight="bold">Solar Wind Pushes Coma & Tail Away From Sun</text>
+              </svg>
+            </div>
+
+            <!-- Lab 3B: Meteoroid -> Meteor -> Meteorite Journey -->
+            <div class="bg-white dark:bg-cosmos-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+              <div class="flex items-center justify-between mb-2">
+                <span class="text-xs font-mono font-bold uppercase text-purple-500">Interactive Lab 3B</span>
+                <span class="text-xs text-slate-400">Select stage</span>
+              </div>
+              <h3 class="text-lg font-bold mb-1">Space Rock Entry Stages</h3>
+              <p class="text-xs text-slate-500 dark:text-slate-400 mb-3">Click each stage to trace a space rock from orbit to Earth’s surface.</p>
+
+              <div class="grid grid-cols-3 gap-2 mb-4">
+                ${['meteoroid', 'meteor', 'meteorite'].map((s, i) => `
+                  <button onclick="setLabProp('meteorStage', '${s}')" class="py-2 px-2 rounded-xl text-xs font-bold capitalize transition ${st === s ? 'bg-purple-600 text-white shadow' : 'bg-slate-100 dark:bg-cosmos-800 text-slate-700 dark:text-slate-300'}">
+                    ${i + 1}. ${s}
+                  </button>
+                `).join('')}
+              </div>
+
+              <svg viewBox="0 0 360 165" class="w-full h-40 rounded-xl bg-slate-950 border border-slate-800 mb-3">
+                <!-- Space zone -->
+                <text x="18" y="22" fill="#94a3b8" font-size="9" font-weight="bold">OUTER SPACE</text>
+                <!-- Atmosphere band -->
+                <rect x="0" y="55" width="360" height="65" fill="#1e3a8a" opacity="0.45" />
+                <text x="18" y="72" fill="#93c5fd" font-size="9" font-weight="bold">EARTH'S ATMOSPHERE (Air Compression & Friction)</text>
+                <!-- Earth surface -->
+                <rect x="0" y="120" width="360" height="45" fill="#15803d" />
+                <text x="18" y="152" fill="#dcfce7" font-size="9" font-weight="bold">EARTH'S SURFACE</text>
+
+                <!-- Stage 1: Meteoroid -->
+                <circle cx="80" cy="34" r="${st === 'meteoroid' ? 9 : 6}" fill="${st === 'meteoroid' ? '#facc15' : '#94a3b8'}" />
+                <text x="80" y="50" text-anchor="middle" fill="#e2e8f0" font-size="9">Meteoroid</text>
+
+                <!-- Stage 2: Meteor -->
+                <line x1="150" y1="62" x2="195" y2="108" stroke="${st === 'meteor' ? '#fb923c' : '#64748b'}" stroke-width="${st === 'meteor' ? 6 : 3}" stroke-linecap="round" />
+                <circle cx="195" cy="108" r="${st === 'meteor' ? 7 : 4}" fill="#fef08a" />
+                <text x="215" y="95" fill="#fdba74" font-size="9">Meteor</text>
+
+                <!-- Stage 3: Meteorite & Crater -->
+                <path d="M265 120 Q285 136 305 120" fill="#14532d" stroke="#86efac" stroke-width="1.5" />
+                <circle cx="285" cy="124" r="${st === 'meteorite' ? 8 : 5}" fill="${st === 'meteorite' ? '#f43f5e' : '#a8a29e'}" />
+                <text x="285" y="144" text-anchor="middle" fill="#fecdd3" font-size="9">Meteorite + Crater</text>
+              </svg>
+
+              <div class="p-3.5 rounded-xl bg-slate-50 dark:bg-cosmos-800/80 border border-slate-200 dark:border-slate-700">
+                <h4 class="font-bold text-sm text-purple-600 dark:text-purple-300 mb-1">${stageDetails[st].title}</h4>
+                <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">${stageDetails[st].desc}</p>
+              </div>
+            </div>
+          </div>
+        `;
+      }
+
+      // MODULE 4 LAB: Space Technology Explorer
+      const tech = labState.selectedTech;
+      const techData = {
+        telescope: {
+          name: 'Space Telescope (e.g., Hubble / JWST)',
+          role: 'Detects Electromagnetic Radiation Above Earth’s Atmosphere',
+          desc: 'Orbits above Earth’s turbulent air to capture crystal-clear, high-resolution images and spectra of distant stars, galaxies, and comets without atmospheric distortion.',
+          badge: 'Remote Optical & IR Sensing'
+        },
+        flyby: {
+          name: 'Flyby Space Probe (e.g., New Horizons)',
+          role: 'High-Speed Encounter Without Orbiting',
+          desc: 'Travels past distant worlds like Pluto and Kuiper Belt objects to snap close-up images and measure composition without slowing down to enter orbit.',
+          badge: 'Outer Solar System Recon'
+        },
+        orbiter: {
+          name: 'Planetary Orbiter',
+          role: 'Long-Term Mapping & Atmospheric Study',
+          desc: 'Enters a stable orbit around a planet or moon to map terrain, measure gravitational fields, and monitor weather over many years.',
+          badge: 'Global Planetary Mapping'
+        },
+        lander: {
+          name: 'Surface Lander',
+          role: 'Stationary Ground Laboratory',
+          desc: 'Touches down on a planet or moon and stays in one fixed location to analyze soil, seismology, and local weather.',
+          badge: 'Fixed-Point Surface Science'
+        },
+        rover: {
+          name: 'Planetary Rover (e.g., Mars Perseverance)',
+          role: 'Mobile Surface Exploration & Sample Caching',
+          desc: 'Drives across rugged terrain (unlike a stationary lander) to drill into diverse rocks, search for signs of ancient life, and seal samples for potential return to Earth.',
+          badge: 'Mobile Geology & Astrobiology'
+        }
+      };
+
+      const activeTech = techData[tech];
+
+      return `
+        <div class="bg-white dark:bg-cosmos-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <span class="text-xs font-mono font-bold uppercase text-cyan-500">Interactive Lab 04</span>
+              <h3 class="text-xl font-bold">Space Exploration Fleet Comparator</h3>
+            </div>
+            <span class="px-3 py-1 rounded-full text-xs font-bold bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 border border-cyan-500/30">${activeTech.badge}</span>
+          </div>
+
+          <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 mb-6">
+            ${[
+              { id: 'telescope', label: '🔭 Space Telescope' },
+              { id: 'flyby', label: '🚀 Flyby Probe' },
+              { id: 'orbiter', label: '🛰️ Orbiter' },
+              { id: 'lander', label: '🛸 Lander' },
+              { id: 'rover', label: '🤖 Mars Rover' }
+            ].map(btn => `
+              <button onclick="setLabProp('selectedTech', '${btn.id}')" class="py-3 px-3 rounded-xl text-xs font-bold transition ${tech === btn.id ? 'bg-cyan-600 text-white shadow-lg shadow-cyan-600/25' : 'bg-slate-100 dark:bg-cosmos-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-cosmos-700'}">
+                ${btn.label}
+              </button>
+            `).join('')}
+          </div>
+
+          <div class="grid grid-cols-1 md:grid-cols-2 gap-6 items-center">
+            <!-- Visual Schematic -->
+            <svg viewBox="0 0 360 190" class="w-full h-48 rounded-2xl bg-slate-950 border border-slate-800">
+              <!-- Target Planet -->
+              <circle cx="245" cy="145" r="85" fill="#b45309" stroke="#f59e0b" stroke-width="2" />
+              <circle cx="220" cy="115" r="14" fill="#92400e" />
+              <circle cx="265" cy="130" r="9" fill="#92400e" />
+
+              ${tech === 'telescope' ? `
+                <circle cx="65" cy="135" r="38" fill="#1d4ed8" />
+                <rect x="95" y="65" width="34" height="16" rx="3" fill="#e2e8f0" transform="rotate(-25 95 65)" />
+                <path d="M128 58 L280 20 M128 66 L280 95" stroke="#38bdf8" stroke-width="1.5" stroke-dasharray="4 4" />
+                <text x="190" y="30" fill="#7dd3fc" font-size="10" font-weight="bold">Capturing Unfiltered Light Above Atmosphere</text>
+              ` : ''}
+
+              ${tech === 'flyby' ? `
+                <path d="M25 35 Q180 45 340 20" fill="none" stroke="#22d3ee" stroke-width="2.5" stroke-dasharray="6 4" class="animate-dash" />
+                <polygon points="180,32 196,38 180,44" fill="#ffffff" />
+                <text x="180" y="20" text-anchor="middle" fill="#67e8f9" font-size="10" font-weight="bold">High-Speed Flyby Trajectory (No Orbit)</text>
+              ` : ''}
+
+              ${tech === 'orbiter' ? `
+                <ellipse cx="245" cy="145" rx="115" ry="102" fill="none" stroke="#34d399" stroke-width="2" stroke-dasharray="5 3" />
+                <rect x="135" y="95" width="18" height="10" fill="#6ee7b7" />
+                <text x="115" y="75" fill="#6ee7b7" font-size="10" font-weight="bold">Continuous Orbit Mapping</text>
+              ` : ''}
+
+              ${tech === 'lander' ? `
+                <polygon points="210,63 226,63 230,72 206,72" fill="#f8fafc" />
+                <line x1="208" y1="72" x2="203" y2="80" stroke="#cbd5e1" stroke-width="2" />
+                <line x1="228" y1="72" x2="233" y2="80" stroke="#cbd5e1" stroke-width="2" />
+                <circle cx="218" cy="55" r="8" fill="none" stroke="#facc15" stroke-width="1.5" />
+                <text x="135" y="45" fill="#fde047" font-size="10" font-weight="bold">Fixed Stationary Position</text>
+              ` : ''}
+
+              ${tech === 'rover' ? `
+                <rect x="195" y="56" width="24" height="12" rx="2" fill="#f8fafc" />
+                <circle cx="199" cy="71" r="4" fill="#38bdf8" />
+                <circle cx="207" cy="71" r="4" fill="#38bdf8" />
+                <circle cx="215" cy="71" r="4" fill="#38bdf8" />
+                <path d="M150 82 Q175 72 195 72" fill="none" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="4 3" />
+                <text x="125" y="42" fill="#7dd3fc" font-size="10" font-weight="bold">Drives Across Terrain & Drills Samples</text>
+              ` : ''}
+            </svg>
+
+            <div class="p-5 rounded-2xl bg-slate-50 dark:bg-cosmos-800/80 border border-slate-200 dark:border-slate-700">
+              <h4 class="text-lg font-extrabold text-cyan-600 dark:text-cyan-300 mb-1">${activeTech.name}</h4>
+              <p class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400 mb-3">${activeTech.role}</p>
+              <p class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">${activeTech.desc}</p>
+            </div>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 9. TAB 3: INTERACTIVE FLASHCARDS
+    // =========================================================================
+    function initFlashcards(modId) {
+      const mod = MODULES.find(m => m.id === modId) || MODULES[0];
+      fcState = {
+        deck: mod.flashcards.map((card, idx) => ({ ...card, origIdx: idx })),
+        index: 0,
+        flipped: false
+      };
+    }
+
+    function flipFlashcard() {
+      fcState.flipped = !fcState.flipped;
+      render();
+    }
+
+    function nextFlashcard(delta) {
+      const len = fcState.deck.length;
+      fcState.index = (fcState.index + delta + len) % len;
+      fcState.flipped = false;
+      render();
+    }
+
+    function shuffleFlashcards() {
+      for (let i = fcState.deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [fcState.deck[i], fcState.deck[j]] = [fcState.deck[j], fcState.deck[i]];
+      }
+      fcState.index = 0;
+      fcState.flipped = false;
+      showToast('Flashcard deck shuffled!', '🔀');
+      render();
+    }
+
+    function markCardKnown(modId, origIdx, known) {
+      const key = `${modId}_${origIdx}`;
+      const existing = state.knownCards.indexOf(key);
+      if (known && existing === -1) {
+        state.knownCards.push(key);
+        state.xp += 10;
+        showToast('Card mastered! +10 XP', '🌟');
+      } else if (!known && existing !== -1) {
+        state.knownCards.splice(existing, 1);
+        showToast('Marked for review', '🔄');
+      }
+      saveState();
+      nextFlashcard(1);
+    }
+
+    function renderFlashcardsTab(mod) {
+      if (!fcState.deck.length) initFlashcards(mod.id);
+      const card = fcState.deck[fcState.index];
+      const isKnown = state.knownCards.includes(`${mod.id}_${card.origIdx}`);
+      const knownCount = mod.flashcards.filter((_, i) => state.knownCards.includes(`${mod.id}_${i}`)).length;
+
+      return `
+        <div class="max-w-2xl mx-auto">
+          <div class="flex items-center justify-between mb-4">
+            <span class="text-xs font-bold text-slate-500 dark:text-slate-400">
+              Card <span class="font-mono text-slate-900 dark:text-white">${fcState.index + 1}</span> of ${fcState.deck.length} • Mastered: <span class="text-emerald-500 font-mono">${knownCount}/${mod.flashcards.length}</span>
+            </span>
+            <button onclick="shuffleFlashcards()" class="px-3 py-1.5 rounded-xl bg-white dark:bg-cosmos-900 border border-slate-200 dark:border-slate-800 text-xs font-bold hover:border-indigo-500 transition">
+              🔀 Shuffle Deck
+            </button>
+          </div>
+
+          <!-- 3D Flip Card -->
+          <div onclick="flipFlashcard()" class="perspective-1000 cursor-pointer select-none mb-6">
+            <div class="relative w-full min-h-[260px] transition-transform duration-500 transform-style-3d ${fcState.flipped ? 'rotate-y-180' : ''}">
+              <!-- Front -->
+              <div class="absolute inset-0 backface-hidden rounded-3xl bg-white dark:bg-cosmos-900 border-2 ${isKnown ? 'border-emerald-500/50' : 'border-slate-200 dark:border-slate-700'} p-8 flex flex-col justify-between shadow-xl">
+                <div class="flex items-center justify-between">
+                  <span class="px-2.5 py-1 rounded-lg bg-indigo-500/10 text-indigo-600 dark:text-indigo-300 text-xs font-bold uppercase tracking-wider">Question / Prompt</span>
+                  ${isKnown ? `<span class="text-xs font-bold text-emerald-500">✓ Mastered</span>` : `<span class="text-xs text-slate-400">Click card to flip</span>`}
+                </div>
+                <p class="text-xl sm:text-2xl font-bold text-center text-slate-900 dark:text-white my-4 leading-snug">
+                  ${card.front}
+                </p>
+                <div class="text-center text-xs font-semibold text-indigo-500">Tap to reveal answer ↻</div>
+              </div>
+
+              <!-- Back -->
+              <div class="absolute inset-0 backface-hidden rotate-y-180 rounded-3xl bg-gradient-to-br from-indigo-950 to-slate-900 text-white border-2 border-indigo-400/50 p-8 flex flex-col justify-between shadow-xl">
+                <div class="flex items-center justify-between">
+                  <span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 text-emerald-300 text-xs font-bold uppercase tracking-wider">Answer & Concept</span>
+                  <span class="text-xs text-slate-400">Click to flip back</span>
+                </div>
+                <p class="text-lg sm:text-xl font-semibold text-center text-cyan-100 my-4 leading-relaxed">
+                  ${card.back}
+                </p>
+                <div class="text-center text-xs text-slate-400">Rate your confidence below</div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-3">
+            <button onclick="nextFlashcard(-1)" class="px-4 py-3 rounded-xl bg-white dark:bg-cosmos-900 border border-slate-200 dark:border-slate-800 text-xs font-bold hover:border-indigo-400 transition">
+              ← Previous
+            </button>
+
+            <div class="flex items-center gap-2">
+              <button onclick="markCardKnown('${mod.id}', ${card.origIdx}, false)" class="px-4 py-3 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 border border-amber-500/30 text-xs font-bold transition">
+                🔄 Review Again
+              </button>
+              <button onclick="markCardKnown('${mod.id}', ${card.origIdx}, true)" class="px-4 py-3 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold shadow-lg shadow-emerald-600/25 transition">
+                ✓ Know It (+10 XP)
+              </button>
+            </div>
+
+            <button onclick="nextFlashcard(1)" class="px-4 py-3 rounded-xl bg-white dark:bg-cosmos-900 border border-slate-200 dark:border-slate-800 text-xs font-bold hover:border-indigo-400 transition">
+              Next →
+            </button>
+          </div>
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 10. TAB 4: MULTIPLE-CHOICE QUIZ WITH INSTANT DIAGNOSTIC FEEDBACK
+    // =========================================================================
+    function initQuiz(modId) {
+      quizState = {
+        modId,
+        qIndex: 0,
+        selectedOption: null,
+        score: 0,
+        answers: [],
+        finished: false
+      };
+    }
+
+    function submitQuizAnswer(optIdx) {
+      if (quizState.selectedOption !== null) return; // Prevent double-answering
+      const mod = MODULES.find(m => m.id === quizState.modId);
+      const question = mod.quiz[quizState.qIndex];
+      const isCorrect = optIdx === question.correct;
+
+      quizState.selectedOption = optIdx;
+      quizState.answers.push({ qIndex: quizState.qIndex, chosen: optIdx, isCorrect });
+
+      if (isCorrect) {
+        quizState.score += 1;
+        state.streak += 1;
+        state.xp += 15;
+      } else {
+        state.streak = 0;
+      }
+      saveState();
+      render();
+    }
+
+    function nextQuizQuestion() {
+      const mod = MODULES.find(m => m.id === quizState.modId);
+      if (quizState.qIndex + 1 < mod.quiz.length) {
+        quizState.qIndex += 1;
+        quizState.selectedOption = null;
+      } else {
+        quizState.finished = true;
+        const prevBest = state.quizScores[mod.id] || 0;
+        if (quizState.score > prevBest) {
+          state.quizScores[mod.id] = quizState.score;
+        }
+        if (quizState.score >= 6 && prevBest < 6) {
+          state.xp += 50;
+          showToast('Module Mastery Badge Unlocked! +50 XP', '🏅');
+        }
+        saveState();
+        syncProgressToTeacher('Quiz Completed', mod.title, quizState.score, mod.quiz.length);
+      }
+      render();
+    }
+
+    function renderQuizTab(mod) {
+      if (quizState.modId !== mod.id) initQuiz(mod.id);
+
+      // Finished Summary Screen
+      if (quizState.finished) {
+        const total = mod.quiz.length;
+        const pct = Math.round((quizState.score / total) * 100);
+        const passed = quizState.score >= 6;
+
+        return `
+          <div class="max-w-2xl mx-auto bg-white dark:bg-cosmos-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-8 text-center shadow-xl">
+            <div class="w-20 h-20 mx-auto rounded-3xl bg-gradient-to-br ${passed ? 'from-emerald-400 to-teal-600' : 'from-amber-400 to-orange-600'} flex items-center justify-center text-4xl mb-4 shadow-lg">
+              ${passed ? '🏅' : '📚'}
+            </div>
+            <h3 class="text-2xl font-extrabold mb-1">${passed ? 'Module Mastered!' : 'Good Effort! Keep Practicing'}</h3>
+            <p class="text-sm text-slate-500 dark:text-slate-400 mb-6">
+              You scored <strong class="text-slate-900 dark:text-white font-mono">${quizState.score} / ${total} (${pct}%)</strong> on ${mod.title}.
+            </p>
+
+            <div class="flex flex-wrap justify-center gap-3">
+              <button onclick="initQuiz('${mod.id}'); render();" class="px-5 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-bold shadow transition">
+                🔄 Retake Quiz
+              </button>
+              <button onclick="navigateHome()" class="px-5 py-3 rounded-xl bg-slate-100 dark:bg-cosmos-800 hover:bg-slate-200 dark:hover:bg-cosmos-700 text-sm font-bold transition">
+                Back to Dashboard
+              </button>
+            </div>
+          </div>
+        `;
+      }
+
+      const q = mod.quiz[quizState.qIndex];
+      const answered = quizState.selectedOption !== null;
+      const letters = ['A', 'B', 'C', 'D'];
+
+      return `
+        <div class="max-w-3xl mx-auto bg-white dark:bg-cosmos-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-6 sm:p-8 shadow-sm">
+          <!-- Quiz Top Progress -->
+          <div class="flex items-center justify-between gap-4 mb-4">
+            <span class="text-xs font-mono font-bold uppercase text-indigo-600 dark:text-indigo-400">
+              Question ${quizState.qIndex + 1} of ${mod.quiz.length}
+            </span>
+            <span class="text-xs font-mono font-bold text-emerald-600 dark:text-emerald-400">
+              Score: ${quizState.score}
+            </span>
+          </div>
+          <div class="w-full h-2 bg-slate-100 dark:bg-cosmos-800 rounded-full overflow-hidden mb-6">
+            <div class="h-full bg-indigo-500 transition-all duration-300" style="width: ${((quizState.qIndex + (answered ? 1 : 0)) / mod.quiz.length) * 100}%"></div>
+          </div>
+
+          <!-- Question Text -->
+          <h3 class="text-lg sm:text-xl font-bold text-slate-900 dark:text-white mb-6 leading-snug">
+            ${q.q}
+          </h3>
+
+          <!-- Options List -->
+          <div class="space-y-3 mb-6">
+            ${q.options.map((opt, idx) => {
+              let btnStyle = 'bg-slate-50 dark:bg-cosmos-800/80 border-slate-200 dark:border-slate-700 hover:border-indigo-500 text-slate-800 dark:text-slate-100';
+              let badgeStyle = 'bg-white dark:bg-cosmos-900 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700';
+              let statusIcon = '';
+
+              if (answered) {
+                if (idx === q.correct) {
+                  btnStyle = 'bg-emerald-500/15 border-emerald-500 text-emerald-900 dark:text-emerald-100';
+                  badgeStyle = 'bg-emerald-500 text-white border-emerald-500';
+                  statusIcon = '✓';
+                } else if (idx === quizState.selectedOption) {
+                  btnStyle = 'bg-rose-500/15 border-rose-500 text-rose-900 dark:text-rose-100';
+                  badgeStyle = 'bg-rose-500 text-white border-rose-500';
+                  statusIcon = '✕';
+                } else {
+                  btnStyle = 'opacity-55 bg-slate-50 dark:bg-cosmos-800/40 border-slate-200 dark:border-slate-800 text-slate-500';
+                }
+              }
+
+              return `
+                <button onclick="submitQuizAnswer(${idx})" ${answered ? 'disabled' : ''} class="w-full p-4 rounded-2xl border-2 text-left flex items-center justify-between gap-3 transition-all ${btnStyle}">
+                  <div class="flex items-center gap-3.5">
+                    <span class="w-8 h-8 rounded-xl border flex items-center justify-center font-mono font-bold text-xs shrink-0 ${badgeStyle}">
+                      ${letters[idx]}
+                    </span>
+                    <span class="text-sm sm:text-base font-medium">${opt}</span>
+                  </div>
+                  ${statusIcon ? `<span class="font-bold text-lg shrink-0">${statusIcon}</span>` : ''}
+                </button>
+              `;
+            }).join('')}
+          </div>
+
+          <!-- Instant Feedback Box -->
+          ${answered ? `
+            <div class="p-5 rounded-2xl mb-6 border ${quizState.selectedOption === q.correct ? 'bg-emerald-500/10 border-emerald-500/40' : 'bg-rose-500/10 border-rose-500/40'}">
+              <div class="flex items-center gap-2 font-bold text-sm mb-1.5 ${quizState.selectedOption === q.correct ? 'text-emerald-600 dark:text-emerald-300' : 'text-rose-600 dark:text-rose-300'}">
+                <span>${quizState.selectedOption === q.correct ? '🎉 Correct! (+15 XP)' : '💡 Not quite — Review the Concept:'}</span>
+              </div>
+              <p class="text-sm text-slate-700 dark:text-slate-200 leading-relaxed">
+                ${q.explanation}
+              </p>
+            </div>
+
+            <div class="flex justify-end">
+              <button onclick="nextQuizQuestion()" class="px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white font-bold text-sm shadow-lg shadow-indigo-600/25 transition">
+                ${quizState.qIndex + 1 < mod.quiz.length ? 'Next Question →' : 'See Quiz Results 🏅'}
+              </button>
+            </div>
+          ` : ''}
+        </div>
+      `;
+    }
+
+    // =========================================================================
+    // 11. RESET MODAL & ROOT RENDERER
+    // =========================================================================
+    function confirmResetModal() {
+      const m = document.getElementById('custom-modal');
+      m.classList.remove('hidden');
+      m.classList.add('flex');
+    }
+
+    function closeResetModal() {
+      const m = document.getElementById('custom-modal');
+      m.classList.add('hidden');
+      m.classList.remove('flex');
+    }
+
+    function executeResetProgress() {
+      const savedTheme = state.theme;
+      state = { ...defaultState, theme: savedTheme };
+      saveState();
+      closeResetModal();
+      navigateHome();
+      showToast('All progress has been reset.', '🧹');
+    }
+
+    function render() {
+      const root = document.getElementById('app-root');
+      if (currentView === 'dashboard') {
+        root.innerHTML = renderDashboard();
+      } else {
+        root.innerHTML = renderModuleWorkspace();
+      }
+      updateHeaderStats();
+    }
+
+    // Boot Application
+    window.addEventListener('DOMContentLoaded', () => {
+      applyTheme();
+      render();
+      if (!state.studentName) {
+        openStudentModal();
+      }
+    });
+  </script>
+</body>
+</html>
